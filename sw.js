@@ -1,6 +1,6 @@
 /* Seyir: sürümlü uygulama kabuğu; kapsamı ve boyutu sınırlı çalışma önbelleği. */
 // GENERATED-PRECACHE-START
-const RELEASE = "741f6670a06298a3";
+const RELEASE = "2a7931ef8ef7650e";
 const PRECACHE_ASSETS = [
     "./",
     "./index.html",
@@ -25,7 +25,7 @@ const PRECACHE_ASSETS = [
     "./js/backup.js?v=20261115_f5315ed0",
     "./js/backup-handle-store.js?v=20261004_91354023",
     "./js/local-auth.js?v=20261004_aa39bc11",
-    "./js/admin.js?v=20261115_dc60dd1d"
+    "./js/admin.js?v=20261210_dea0b142"
 ];
 // GENERATED-PRECACHE-END
 const PREFIX = 'seyir-' + encodeURIComponent(new URL(self.registration.scope).pathname) + '-';

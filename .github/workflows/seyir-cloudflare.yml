@@ -1,0 +1,88 @@
+name: Seyir Cloudflare yayını
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Seyir testleri
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Test bağımlılıkları
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y php-cli php-xml php-mbstring php-curl
+          python -m pip install -r requirements-dev.txt
+          google-chrome --version
+      - name: Worker ve tarayıcı testleri
+        run: |
+          node --check cloudflare/worker.mjs
+          node tests/cloudflare-worker-test.mjs
+          python tools/test-runner.py
+
+  deploy:
+    name: Cloudflare canlı yayın
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://seyir.komutrotasi.com
+    concurrency:
+      group: seyir-cloudflare-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Paket ve Wrangler hazırlığı
+        run: |
+          node tools/cloudflare-paketi.js "$RUNNER_TEMP/seyir-cloudflare"
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/seyir-wrangler" wrangler@4.158.0
+      - name: Yayınlanacak main commit'ini kontrol et
+        id: release
+        run: |
+          latest="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'main üzerinde daha yeni bir commit var. Yayın onun çalıştırmasına bırakıldı.'
+          fi
+      - name: Seyir Worker'ını dağıt
+        if: steps.release.outputs.publish == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          if [[ -z "$CLOUDFLARE_ACCOUNT_ID" || -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo 'GitHub production ortamında Cloudflare hesap kimliği ve API token gerekli.' >&2
+            exit 1
+          fi
+          "$RUNNER_TEMP/seyir-wrangler/node_modules/.bin/wrangler" deploy \
+            --config "$RUNNER_TEMP/seyir-cloudflare/wrangler.jsonc" \
+            --message "GitHub $GITHUB_SHA"
+      - name: Canlı yayın doğrulaması
+        if: steps.release.outputs.publish == 'true'
+        run: node tools/cloudflare-yayin-dogrula.js "$RUNNER_TEMP/seyir-cloudflare/manifest.json"

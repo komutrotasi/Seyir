@@ -104,6 +104,7 @@ with sync_playwright() as playwright:
     assert 'Bugün Nöbetçi Bulunmuyor' in pano.locator('#pano-nobetciler-back').text_content()
     pano.wait_for_function("() => PanoTV.getData()?.aktifDersler?.some(item => item.ders === 'Matematik')")
     public = pano.evaluate('PanoTV.getData()')
+    assert public['dersProgramiLise'] == [{'ders': '1. Ders', 'saat': '12:00-13:00'}]
     assert public['nobetciGunluk']['Pazartesi'] == [REMAINING + ' (Kapı)']
     assert public['sinifRehberlik'] == {'9/B': REMAINING}
     assert public['dersProgramiDetay']['9/A']['Pazartesi'] == [{'ders': 'Matematik'}]
