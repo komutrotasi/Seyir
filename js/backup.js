@@ -69,11 +69,22 @@
         return {data, records};
     }
     // İki localStorage anahtarı tek işlem değildir. Yayın son adımdır; hata halinde eski özel kayıt geri yüklenir.
+    function checkQuota(privateRaw, publicRaw) {
+        if ((privateRaw.length + publicRaw.length) * 2 > 4 * 1024 * 1024) {
+            throw new Error('Yerel kayıt 4 MB sınırını aşıyor. Eski anlık görüntüleri veya büyük görselleri azaltın.');
+        }
+    }
+    function commitPrivate(privateData) {
+        const raw = JSON.stringify(privateData);
+        checkQuota(raw, localStorage.getItem('seyir_public_data') || '');
+        localStorage.setItem('seyir_admin_data', raw);
+        return raw;
+    }
     function commit(privateData, publicData) {
         const key = 'seyir_admin_data', pub = 'seyir_public_data';
         const old = localStorage.getItem(key);
         const a = JSON.stringify(privateData), b = JSON.stringify(publicData);
-        if ((a.length + b.length) * 2 > 4 * 1024 * 1024) throw new Error('Yerel kayıt 4 MB sınırını aşıyor. Eski anlık görüntüleri veya büyük görselleri azaltın.');
+        checkQuota(a, b);
         let written = false;
         try {
             localStorage.setItem(key, a); written = true;
@@ -83,5 +94,5 @@
             throw new Error('Kayıt tamamlanamadı; önceki kayıt korundu. ' + error.message);
         }
     }
-    window.SeyirBackup = {create, prepare, references, commit};
+    window.SeyirBackup = {create, prepare, references, commit, commitPrivate};
 })();

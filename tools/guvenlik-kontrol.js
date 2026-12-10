@@ -26,14 +26,22 @@ const xlsxYolu = path.join(KOK, 'js/vendor/xlsx.full.min.js');
 const veri = JSON.parse(oku('data/data.json'));
 const dataPolicy = require(path.join(KOK, 'js/data-policy.js'));
 
+const acikVeriDosyalari = new Set(['.htaccess', 'VERI-SEMASI.md', 'data.json', 'dini_icerik.json', 'meb_haberler.json']);
+for (const ad of fs.readdirSync(path.join(KOK, 'data'))) {
+    if (!acikVeriDosyalari.has(ad) || !fs.lstatSync(path.join(KOK, 'data', ad)).isFile()) {
+        sorunlar.push('data/: çalışma zamanı dışı dosya/dizin veya sembolik bağlantı var; özel belgeleri web kökü dışında tutun');
+        break;
+    }
+}
+
 if (JSON.stringify(veri) !== JSON.stringify(dataPolicy.emptyTemplate())) {
     sorunlar.push('data/data.json yalnızca nötr sıfır-preset başlangıç şablonu olmalı');
 }
 if (/getOrnekOgretmenVeNobetVerisi/.test(adminJs)) sorunlar.push('Otomatik örnek personel ekleme kaldırılmalı');
 
 const ozelAlanlar = [
-    'tumOgretmenler', 'ogretmenler', 'ogretmenBranslar', 'nobetciOgretmenler',
-    'nobetciGunluk', 'sinifRehberlik', 'sinifDersOgretmen', 'tamamlamaAtamalari'
+    'tumOgretmenler', 'ogretmenler', 'ogretmenBranslar', 'ogretmenKulupleri', 'nobetciOgretmenler',
+    'nobetciGunluk', 'nobetciTarihli', 'sinifRehberlik', 'sinifDersOgretmen', 'tamamlamaAtamalari'
 ];
 
 for (const alan of ozelAlanlar) {
@@ -114,11 +122,16 @@ try {
 if (seyirJs.includes('data/meb_haberler.json')) {
     sorunlar.push('js/seyir.js: okullar arasında ortak haber önbelleği okunuyor');
 }
-if (!swJs.includes('self.skipWaiting()') || !adminJs.includes("updateViaCache: 'none'") || !seyirJs.includes("updateViaCache: 'none'")) {
-    sorunlar.push('PWA: yeni Service Worker sürümünün gecikmeden etkinleşme akışı eksik');
+if (/\bskipWaiting\s*\(/.test(swJs)) {
+    sorunlar.push('PWA: açık sekmelerin taslak/yayın güvenliğini bozan zorla etkinleştirme bulundu');
 }
-if (!adminJs.includes("addEventListener('controllerchange'") || !seyirJs.includes("addEventListener('controllerchange'")) {
-    sorunlar.push('PWA: etkinleşen sürümden sonra kontrollü sayfa yenilemesi eksik');
+if (!adminJs.includes("updateViaCache: 'none'") || !seyirJs.includes("updateViaCache: 'none'")) {
+    sorunlar.push('PWA: güncel Service Worker betiği kontrolü eksik');
+}
+for (const [ad, js] of [['admin.js', adminJs], ['seyir.js', seyirJs]]) {
+    if (/addEventListener\(['"]controllerchange['"][\s\S]*?location\.reload\s*\(/.test(js)) {
+        sorunlar.push(`PWA: ${ad} sürüm değişiminde açık sayfayı otomatik yeniliyor`);
+    }
 }
 if (!/<Files\s+["']sw\.js["']>[\s\S]*Cache-Control\s+["']no-cache, no-store, must-revalidate["']/i.test(htaccess)) {
     sorunlar.push('.htaccess: sw.js için güncel sürümü zorlayan önbellek başlığı eksik');

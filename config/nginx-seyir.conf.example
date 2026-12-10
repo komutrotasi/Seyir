@@ -14,7 +14,7 @@ location ~ /\.(?!well-known(?:/|$)) {
     deny all;
 }
 
-location ~* \.(?:md|sh|bat)$ {
+location ~* \.(?:md|sh|bat|pdf|xlsx?|xlsm|csv|tsv|txt|docx?|od[st]|zip|7z|rar|log|tmp|bak|orig|private\.json)$ {
     deny all;
 }
 
@@ -30,7 +30,12 @@ location ~* ^/(?:tests|tools|lib)/ {
     deny all;
 }
 
-location ~* ^/data/.*\.(?:log|tmp|bak|private\.json)$ {
+# Tam eşleşmeler, /data/ altındaki diğer her şeyi engelleyen kuraldan önce gelir.
+location = /data/data.json { try_files $uri =404; }
+location = /data/dini_icerik.json { try_files $uri =404; }
+location = /data/meb_haberler.json { try_files $uri =404; }
+
+location ^~ /data/ {
     deny all;
 }
 

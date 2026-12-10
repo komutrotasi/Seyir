@@ -8,6 +8,9 @@ RewriteRule (^|/)\.(?!well-known(?:/|$)) - [R=404,L]
 # Dahili kaynaklar doğrudan web isteğiyle sunulmaz.
 RewriteRule ^(?:config|lib|tests|tools)(?:/|$) - [R=404,L]
 
+# data/ yalnızca üç açık şablonu sunar; belge ve bilinmeyen JSON sunulmaz.
+RewriteRule ^data/(?!(?:data|dini_icerik|meb_haberler)\.json$) - [R=404,L]
+
 # Yapılandırma, test, dokümantasyon ve kaynak şablonlar web'den okunamaz.
 <IfModule mod_authz_core.c>
     <FilesMatch "(?:^\.|\.(?:md|sh|bat)$)">
@@ -16,10 +19,17 @@ RewriteRule ^(?:config|lib|tests|tools)(?:/|$) - [R=404,L]
     <FilesMatch "\.private\.json$">
         Require all denied
     </FilesMatch>
+    <FilesMatch "(?i)\.(?:pdf|xlsx?|xlsm|csv|tsv|txt|docx?|od[st]|zip|7z|rar|log|tmp|bak|orig|private\.json)$">
+        Require all denied
+    </FilesMatch>
 </IfModule>
 
 <IfModule !mod_authz_core.c>
     <FilesMatch "(?:^\.|\.(?:md|sh|bat)$|.*\.private\.json$)">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+    <FilesMatch "(?i)\.(?:pdf|xlsx?|xlsm|csv|tsv|txt|docx?|od[st]|zip|7z|rar|log|tmp|bak|orig|private\.json)$">
         Order allow,deny
         Deny from all
     </FilesMatch>

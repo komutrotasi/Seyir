@@ -21,7 +21,7 @@
         karuselVideolar: [fields('id tur baslik url mediaId youtubeId sure otomatikGec sesli altyaziKapat dongu aktif dosyaAdi dosyaBoyut')],
         dersProgrami: [schedule], dersProgramiLise: [schedule], dersProgramiOrtaokul: [schedule],
         dersProgramiDetay: { '*': { '*': [lesson] } },
-        nobetciOgretmenler: [true], nobetciGunluk: { '*': [true] }, sinifRehberlik: { '*': true },
+        nobetciOgretmenler: [true], nobetciGunluk: { '*': [true] }, nobetciTarihli: { '*': [true] }, sinifRehberlik: { '*': true },
         tamamlamaAtamalari: { '*': [fields('saat sinif dersAdi nobetci izinli')] },
         zilYonetimi: {
             ...fields('aktif melodiOgrenci melodiOgretmen melodiCikis sesSeviyesi calmaSuresi haftasonuSessiz sesliAnons gorselBildirim nobetciVurgu neonEfekt'),
@@ -130,9 +130,9 @@
             "karuselVideolar": []
 };
     }
-    const stringArrays = new Set('daktiloYazilari fotograflar kayanYazi tumOgretmenler ogretmenler ogretmenBranslar nobetciOgretmenler dersHavuzuLise dersHavuzuOrtaokul sinifListesi bransListesi nobetAlanlari'.split(' '));
+    const stringArrays = new Set('daktiloYazilari fotograflar kayanYazi tumOgretmenler ogretmenler ogretmenBranslar ogretmenKulupleri nobetciOgretmenler dersHavuzuLise dersHavuzuOrtaokul sinifListesi bransListesi nobetAlanlari'.split(' '));
     const recordArrays = new Set('duyurular sinavlar mebHaberler karuselVideolar dersProgrami dersProgramiLise dersProgramiOrtaokul yedekGecmisi'.split(' '));
-    const maps = new Set('ayarlar konum gizlilik dersProgramiDetay sinifDersleri sinifDersOgretmen sinifRehberlik nobetciGunluk tamamlamaAtamalari veriYonetimi otomatikYedek zilYonetimi'.split(' '));
+    const maps = new Set('ayarlar konum gizlilik dersProgramiDetay sinifDersleri sinifDersOgretmen sinifRehberlik nobetciGunluk nobetciTarihli tamamlamaAtamalari veriYonetimi otomatikYedek zilYonetimi'.split(' '));
     const boolKeys = new Set('aktif temaOtomatik tickerDurum haftasonuUyku nobetciGoster rehberOgretmenGoster dersOgretmeniGoster haftasonuSessiz sesliAnons gorselBildirim nobetciVurgu neonEfekt otomatikGec sesli altyaziKapat dongu torenModu'.split(' '));
     const numberKeys = new Set('karuselSuresi daktiloHiz daktiloBekleme boslukDakika saklamaSuresiGun sesSeviyesi calmaSuresi sure dosyaBoyut size'.split(' '));
     const MAX_MEDIA = 128 * 1024 * 1024;
@@ -199,7 +199,12 @@
         for (const v of data.karuselVideolar || []) {
             if (v.youtubeId && !/^[A-Za-z0-9_-]{11}$/.test(v.youtubeId)) throw new Error('Geçersiz YouTube kimliği.');
         }
-        for (const key of ['nobetciGunluk', 'sinifDersleri']) for (const list of Object.values(data[key] || {})) if (!Array.isArray(list) || list.some(v => typeof v !== 'string')) throw new Error(key + ': metin listesi olmalıdır.');
+        for (const key of ['nobetciGunluk', 'nobetciTarihli', 'sinifDersleri']) for (const list of Object.values(data[key] || {})) if (!Array.isArray(list) || list.some(v => typeof v !== 'string')) throw new Error(key + ': metin listesi olmalıdır.');
+        // Tarihli nöbet anahtarları yerel takvim günüdür (YYYY-AA-GG); geçersiz günler reddedilir.
+        for (const day of Object.keys(data.nobetciTarihli || {})) {
+            const parsed = new Date(day + 'T00:00:00Z');
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) throw new Error('nobetciTarihli: geçersiz tarih ' + day);
+        }
         for (const value of Object.values(data.sinifRehberlik || {})) if (typeof value !== 'string') throw new Error('Geçersiz rehberlik kaydı.');
         for (const map of Object.values(data.sinifDersOgretmen || {})) if (!object(map) || Object.values(map).some(v => typeof v !== 'string')) throw new Error('Geçersiz ders öğretmeni kaydı.');
         for (const key of ['dersProgrami', 'dersProgramiLise', 'dersProgramiOrtaokul']) for (const row of data[key] || []) {
@@ -231,9 +236,85 @@
         }
         return data;
     }
+    function removeTeacherAssignments(data, teacherNames) {
+        const names = new Set(teacherNames.map(name => name.trim()).filter(Boolean));
+        const matchesName = value => typeof value === 'string' && names.has(value.trim());
+        const impact = new Map();
+        function recordImpact(label, location) {
+            if (!impact.has(label)) impact.set(label, { count: 0, locations: new Set() });
+            const entry = impact.get(label);
+            entry.count++;
+            if (location) entry.locations.add(location);
+        }
+
+        for (const key of ['tumOgretmenler', 'ogretmenler']) {
+            if (data[key]) data[key] = data[key].filter(name => !matchesName(name));
+        }
+        for (const [key, label] of [['ogretmenBranslar', 'Branş'], ['ogretmenKulupleri', 'Kulüp']]) {
+            if (!data[key]) continue;
+            data[key] = data[key].filter(row => {
+                const separator = row.indexOf(':');
+                if (separator < 0 || !matchesName(row.slice(0, separator))) return true;
+                recordImpact(label);
+                return false;
+            });
+        }
+
+        function filterDuty(rows, label, day) {
+            return rows.filter(row => {
+                const nameWithZone = row.trim().match(/^(.*?)\s*\([^()]*\)$/);
+                if (!matchesName(row) && !matchesName(nameWithZone?.[1])) return true;
+                recordImpact(label, day);
+                return false;
+            });
+        }
+        if (data.nobetciOgretmenler) {
+            data.nobetciOgretmenler = filterDuty(data.nobetciOgretmenler, 'Eski nöbet listesi');
+        }
+        for (const [key, label] of [['nobetciGunluk', 'Haftalık nöbet'], ['nobetciTarihli', 'Tarihli nöbet']]) {
+            for (const [day, rows] of Object.entries(data[key] || {})) {
+                // Boş tarih kaydı, haftalık çizelgenin devreye girmesini engeller.
+                data[key][day] = filterDuty(rows, label, day);
+            }
+        }
+
+        for (const [group, teacher] of Object.entries(data.sinifRehberlik || {})) {
+            if (!matchesName(teacher)) continue;
+            delete data.sinifRehberlik[group];
+            recordImpact('Sınıf rehberliği', group);
+        }
+        for (const [group, lessons] of Object.entries(data.sinifDersOgretmen || {})) {
+            for (const [lesson, teacher] of Object.entries(lessons)) {
+                if (!matchesName(teacher)) continue;
+                delete lessons[lesson];
+                recordImpact('Ders eşleştirmesi', group);
+            }
+        }
+        for (const [group, days] of Object.entries(data.dersProgramiDetay || {})) {
+            for (const [day, slots] of Object.entries(days)) {
+                for (const [index, slot] of Object.entries(slots)) {
+                    if (!slot) continue;
+                    const oldAlias = matchesName(slot.hoca);
+                    const newAlias = matchesName(slot.ogretmen);
+                    if (!oldAlias && !newAlias) continue;
+                    if (oldAlias) delete slot.hoca;
+                    if (newAlias) delete slot.ogretmen;
+                    recordImpact('Ders programı', `${group} · ${day} · ${Number(index) + 1}. saat`);
+                }
+            }
+        }
+        for (const [day, assignments] of Object.entries(data.tamamlamaAtamalari || {})) {
+            data.tamamlamaAtamalari[day] = assignments.filter(assignment => {
+                if (!matchesName(assignment.nobetci) && !matchesName(assignment.izinli)) return true;
+                recordImpact('Ders tamamlama', `${assignment.sinif || 'Sınıf belirtilmemiş'} · ${day} · ${assignment.saat + 1}. saat`);
+                return false;
+            });
+        }
+        return impact;
+    }
     function clearPersonnel(data) {
-        for (const key of ['tumOgretmenler', 'ogretmenler', 'ogretmenBranslar', 'nobetciOgretmenler', 'yedekGecmisi']) data[key] = [];
-        for (const key of ['nobetciGunluk', 'sinifRehberlik', 'sinifDersOgretmen', 'tamamlamaAtamalari']) data[key] = {};
+        for (const key of ['tumOgretmenler', 'ogretmenler', 'ogretmenBranslar', 'ogretmenKulupleri', 'nobetciOgretmenler', 'yedekGecmisi']) data[key] = [];
+        for (const key of ['nobetciGunluk', 'nobetciTarihli', 'sinifRehberlik', 'sinifDersOgretmen', 'tamamlamaAtamalari']) data[key] = {};
         if (data.zilYonetimi) data.zilYonetimi.gecmis = [];
         for (const days of Object.values(data.dersProgramiDetay || {})) for (const slots of Object.values(days || {})) {
             for (const row of Object.values(slots || {})) if (object(row)) { delete row.hoca; delete row.ogretmen; }
@@ -254,7 +335,7 @@
         return data;
     }
     const api = { projectPublic: value => project(normalizeProgram(JSON.parse(JSON.stringify(value))), publicSchema),
-        emptyTemplate, validate, normalizeProgram, clearPersonnel, publicExpiry, enforcePublicRetention, MAX_MEDIA };
+        emptyTemplate, validate, normalizeProgram, removeTeacherAssignments, clearPersonnel, publicExpiry, enforcePublicRetention, MAX_MEDIA };
     root.SeyirDataPolicy = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

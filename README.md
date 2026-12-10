@@ -35,6 +35,7 @@
 ### 5. 🔐 Yönetim Paneli & Güvenlik
 * **Yönetim Paneli (`admin.html`):** İlk kullanımda cihaz-yerel parola belirleyerek nöbetçi listesi, duyurular, kutlama mesajları ve zil saatlerini yönetebileceğiniz modern arayüz.
 * **KVKK ve Güvenlik Standartları:** Dahili `KURULUM-GUVENLIK-KONTROL-LISTESI.md` ve `KVKK-AYDINLATMA-SABLONU.md` teknik kontrol ve aydınlatma şablonlarıdır; hukuki uyum garantisi değildir.
+* **KVKK çalışma planı:** [KVKK Uyum Yol Haritası](KVKK_UYUM_YOL_HARITASI.md), veri akışlarını, mevcut 18 teknik işi, ek mahremiyet işlerini ve kabul kanıtlarını birlikte izler. Bu iç çalışma belgesi kamuya açık aydınlatma metni değildir.
 
 ---
 
@@ -64,6 +65,11 @@ http://127.0.0.1:8080
 
 Bu statik önizleme komutu `.htaccess` uygulamaz; yalnızca loopback üzerinde kullanın.
 Gizli dosyaları da engelleyen yerel başlatma için Yöntem B tercih edilir.
+
+Personel çizelgeleri, PDF/Excel belgeleri, özel JSON ve yedekler proje veya web köküne
+konulmaz. `data/` yalnızca üç açık çalışma zamanı JSON'u içindir. Yayın için kaynak
+klasörünü kopyalamak yerine `node tools/dagitim-hazirla.js /tmp/seyir-yayin` ile yeni
+bir izin listeli paket oluşturun; Cloudflare için `cloudflare/README.md` adımlarını izleyin.
 
 Bu yöntem başlangıç panosunu ve yerel yönetim özelliklerini gösterir; PHP çalışmadığı için
 “Haberleri Şimdi Yenile” kullanılamaz. Haber yenilemesini sınamak için aşağıdaki PHP
@@ -124,13 +130,13 @@ Bu proje [MIT Lisansı](LICENSE) altında korunmaktadır.
 - Özel ve açık yerel kayıt toplamı 4 MB ile sınırlıdır. Kota hatasında önceki kayıt geri yüklenir. Tarayıcının aniden kapanması/güç kesilmesi için iki depolama sistemi arasında tam işlem garantisi yoktur.
 - Personel saklama süresi ilk kayıt/son otomatik temizleme tarihinden hesaplanır. İlgisiz kayıtlar süreyi uzatmaz. Süre dolunca personel alanları ve yapılandırma geçmişi temizlenir; dışarı indirilmiş dosyalar otomatik silinemez.
 - Yerel yönetici oturumu 2 saattir; açık panel de süre dolunca kilitlenir. Bu kilit, işletim sistemine veya geliştirici araçlarına erişimi olan kişiye karşı bir güvenlik sınırı değildir.
-- Otomatik yedekleme için yönetim paneli açık ve oturum geçerli olmalıdır. Tarayıcı indirme/klasör izinleri gerekir; cihaz kapalıyken çalışmaz.
+- Otomatik yedekleme açık ve geçerli bir yönetim oturumu gerektirir. Son kaydedilmiş yapılandırmayı kullanır. Yerel klasöre yazılamazsa planlı yedek beklemede kalır ve yeniden denenir. Tarayıcıya gönderilen indirme isteği, dosyanın kaydedildiğini doğrulamaz.
 - İlk başarılı çevrimiçi kurulumdan sonra uygulama kabuğu çevrimdışı açılır. YouTube ve canlı haber/API erişimi internet gerektirir. Vakit yalnızca aynı gün/konum için; hava kaydı yalnızca aynı konumda en fazla 2 saat kullanılabilir.
 - Zil sesi tarayıcının ses iznine, cihazın uyanık kalmasına ve hoparlöre bağlıdır. Eşzamanlı açık birden fazla zil sekmesi aynı anda ses verebilir; cihazda tek aktif zil ekranı kullanın.
-- Yeni sürüm için açık Seyir sekmelerini kapatıp yeniden açın. Çalışan pano ortasında Service Worker zorla değiştirilmez.
+- Yeni sürüm arka planda indirilir ve açık Seyir sekmeleri kapanana kadar bekler. Önce paneldeki değişiklikleri kaydedip devam eden yedek/medya işlemlerini tamamlayın; ardından aynı siteye ait tüm Seyir sekmelerini ve uygulama pencerelerini kapatıp yeniden açın. Açık panel ve pano güncelleme nedeniyle otomatik yenilenmez.
 
 ## Doğrulama
 
-`node tools/surum-guncelle.js` ile varlık sürümlerini güncelledikten sonra `python3 tools/test-runner.py` çalıştırın. Tarayıcı testleri için önce `python3 -m pip install -r requirements-dev.txt` komutuyla Python Playwright bağımlılığını kurun; ayrıca Chrome/Chromium gerekir. Testler geçici tarayıcı profilleri ve loopback test sunucusu kullanır. Tarihsel bulgular, düzeltme kanıtları ve güncel mimari ayrıntılar birleştirilmiş [tam analiz ve proje raporunda](SEYIR_TAM_ANALIZ_VE_PROJE_RAPORU.md) bulunur.
+`node tools/surum-guncelle.js` ile varlık sürümlerini güncelledikten sonra `python3 tools/test-runner.py` çalıştırın. Tarayıcı testleri için önce `python3 -m pip install -r requirements-dev.txt` komutuyla Python Playwright bağımlılığını kurun; ayrıca Chrome/Chromium gerekir. Testler geçici tarayıcı profilleri ve loopback test sunucusu kullanır. Güncel bulgular, önceki analizlerin teyidi ve doğrulama sonuçları [10 Aralık 2026 proje analizinde](ANALIZ-2026-12-10.md) bulunur.
 
 API sözleşmeleri: [AlAdhan](https://aladhan.com/prayer-times-api), [Open-Meteo](https://open-meteo.com/en/docs). Projenin mevcut MIT beyanına karşılık gelen metin `LICENSE` dosyasına eklenmiştir; üçüncü taraf font/ikon/kütüphaneler kendi lisanslarına tabidir ([MIT metin kaynağı](https://opensource.org/license/mit)).

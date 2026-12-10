@@ -478,13 +478,17 @@ function panoIcinAcikVeriOlustur(kaynak, dosyayaAktar = false) {
     if (!gizlilik.nobetciGoster) {
         acik.nobetciOgretmenler = [];
         acik.nobetciGunluk = {};
+        acik.nobetciTarihli = {};
     } else {
         acik.nobetciOgretmenler = (Array.isArray(acik.nobetciOgretmenler) ? acik.nobetciOgretmenler : [])
             .map((kayit, i) => nobetKaydiniBicimle(kayit, mod, i)).filter(Boolean);
-        Object.keys(acik.nobetciGunluk || {}).forEach(gun => {
-            acik.nobetciGunluk[gun] = (Array.isArray(acik.nobetciGunluk[gun]) ? acik.nobetciGunluk[gun] : [])
-                .map((kayit, i) => nobetKaydiniBicimle(kayit, mod, i)).filter(Boolean);
-        });
+        // Haftalık şablon ve tarihli çizelge aynı gizlilik biçimlendirmesinden geçer.
+        for (const alan of ['nobetciGunluk', 'nobetciTarihli']) {
+            Object.keys(acik[alan] || {}).forEach(gun => {
+                acik[alan][gun] = (Array.isArray(acik[alan][gun]) ? acik[alan][gun] : [])
+                    .map((kayit, i) => nobetKaydiniBicimle(kayit, mod, i)).filter(Boolean);
+            });
+        }
     }
 
     if (!gizlilik.rehberOgretmenGoster) {
@@ -2738,6 +2742,8 @@ document.addEventListener('DOMContentLoaded', () => {
         filteredTeachers.forEach(t => {
             const assignment = ogretmenBranslar.find(item => item.startsWith(t + ' :'));
             const currentBrans = assignment ? assignment.split(':')[1].trim() : '';
+            const kulupKaydi = (appData.ogretmenKulupleri || []).find(item => item.startsWith(t + ' :'));
+            const kulup = kulupKaydi ? kulupKaydi.slice(t.length + 2).trim() : '';
 
             // Rehberlik Bul
             let rehberSinif = "-";
@@ -2792,6 +2798,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <div>
                             <div style="font-weight: 700; color: var(--text-main); font-size: 0.92rem;">${escapeHtml(t)}</div>
                             ${currentBrans ? `<span style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(currentBrans)}</span>` : '<span style="font-size: 0.75rem; color: #dc2626; font-weight: 600;">⚠️ Branş Yok</span>'}
+                            ${kulup ? `<div style="font-size: 0.72rem; color: #7c3aed; font-weight: 600; margin-top: 2px;">🏅 ${escapeHtml(kulup)}</div>` : ''}
                         </div>
                     </div>
                 </td>
@@ -2817,7 +2824,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <button type="button" class="btn-secondary btn-sm" onclick="openEditOgretmenModal('${escapeJsAttr(t)}')" title="Bilgileri Düzenle" style="padding: 4px 8px; font-size: 0.8rem;">
                             <i class="fa-solid fa-pen-to-square" style="color: #6366f1;"></i>
                         </button>
-                        <button type="button" class="btn-secondary btn-sm" onclick="deleteTeacher('${escapeJsAttr(t)}')" title="Kadroden Sil" style="padding: 4px 8px; font-size: 0.8rem; background: #fef2f2; color: #ef4444; border: 1px solid #fca5a5;">
+                        <button type="button" class="btn-secondary btn-sm" onclick="deleteTeacher('${escapeJsAttr(t)}')" title="Kadrodan Sil" aria-label="${escapeHtml(t)} kadrodan sil" style="padding: 4px 8px; font-size: 0.8rem; background: #fef2f2; color: #ef4444; border: 1px solid #fca5a5;">
                             <i class="fa-solid fa-trash"></i>
                         </button>
                     </div>
@@ -2894,16 +2901,48 @@ document.addEventListener('DOMContentLoaded', () => {
         BhUI.toast(teacherName + ' branşı güncellendi.', 'success');
     };
 
-    window.deleteTeacher = function (teacherName) {
-        if (confirm(teacherName + ' isimli öğretmeni silmek istediğinize emin misiniz?')) {
-            appData.tumOgretmenler = (appData.tumOgretmenler || []).filter(t => t !== teacherName);
-            appData.ogretmenBranslar = (appData.ogretmenBranslar || []).filter(item => !item.startsWith(teacherName + ' :'));
+    function ogretmenKadrosunuKaydet(cikarilanlar, yeniKadro) {
+        const oncekiVeri = appData;
+        try {
+            assertEditor();
+            const veri = SeyirDataPolicy.validate(appData);
+            if (cikarilanlar.length > 0) {
+                const etki = SeyirDataPolicy.removeTeacherAssignments(veri, cikarilanlar);
+                const satirlar = Array.from(etki, ([baslik, { count, locations }]) => {
+                    const yerler = [...locations].slice(0, 5).join(', ');
+                    const kalan = locations.size > 5 ? ` ve ${locations.size - 5} yer daha` : '';
+                    return `• ${baslik} (${count})${yerler ? ' — ' + yerler + kalan : ''}`;
+                });
+                const adlar = cikarilanlar.slice(0, 5).join(', ');
+                const digerleri = cikarilanlar.length > 5 ? ` ve ${cikarilanlar.length - 5} kişi daha` : '';
+                const ozet = satirlar.length ? satirlar.join('\n') : 'Bu öğretmenlerin bağlı ataması bulunmuyor.';
+                if (!confirm(`Kadrodan çıkarılacak öğretmenler\n${adlar}${digerleri}\n\nKaldırılacak atamalar\n${ozet}\n\nDersler ve saatleri korunur. Kadro değişikliğini kaydetmek istiyor musunuz?`)) {
+                    return false;
+                }
+                assertEditor();
+            }
+            if (yeniKadro) veri.tumOgretmenler = yeniKadro;
+            appData = veri;
             saveData();
-            renderOgretmenTable();
-            if (typeof renderDersler === 'function') renderDersler();
-            if (typeof renderNobetciDnD === 'function') renderNobetciDnD();
-            if (typeof renderSiniflarTable === 'function') renderSiniflarTable();
-            BhUI.toast(teacherName + ' kadrodan silindi.', 'success');
+        } catch (error) {
+            appData = oncekiVeri;
+            BhUI.toast('Kadro değişikliği kaydedilemedi. ' + error.message, 'error');
+            return false;
+        }
+        renderOgretmenTable();
+        window.renderDersler?.();
+        renderNobetciDnD();
+        window.renderSiniflarTable?.();
+        window.renderProgramMatrix?.();
+        const tamamlamaGunu = document.getElementById('tamamlama-gun-select')?.value;
+        if (tamamlamaGunu) window.renderTamamlama?.(tamamlamaGunu);
+        return true;
+    }
+
+    window.deleteTeacher = function (teacherName) {
+        if (!appData.tumOgretmenler?.includes(teacherName)) return;
+        if (ogretmenKadrosunuKaydet([teacherName])) {
+            BhUI.toast('Öğretmen kadrodan ve bağlı atamalardan çıkarıldı.', 'success');
         }
     };
 
@@ -2916,9 +2955,10 @@ document.addEventListener('DOMContentLoaded', () => {
             appData.tumOgretmenler = appData.tumOgretmenler.map(t => t === oldName ? newName : t);
         }
 
-        // 2. ogretmenBranslar
-        if (Array.isArray(appData.ogretmenBranslar)) {
-            appData.ogretmenBranslar = appData.ogretmenBranslar.map(item => {
+        // 2. ogretmenBranslar ve ogretmenKulupleri
+        for (const alan of ['ogretmenBranslar', 'ogretmenKulupleri']) {
+            if (!Array.isArray(appData[alan])) continue;
+            appData[alan] = appData[alan].map(item => {
                 if (item.startsWith(oldName + ' :')) {
                     return item.replace(oldName + ' :', newName + ' :');
                 }
@@ -2935,11 +2975,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // 4. nobetciGunluk
-        if (appData.nobetciGunluk && typeof appData.nobetciGunluk === 'object') {
-            for (const [gun, liste] of Object.entries(appData.nobetciGunluk)) {
+        // 4. nobetciGunluk ve tarihli nöbet çizelgesi
+        for (const alan of ['nobetciGunluk', 'nobetciTarihli']) {
+            if (!appData[alan] || typeof appData[alan] !== 'object') continue;
+            for (const [gun, liste] of Object.entries(appData[alan])) {
                 if (Array.isArray(liste)) {
-                    appData.nobetciGunluk[gun] = liste.map(kayit => {
+                    appData[alan][gun] = liste.map(kayit => {
                         if (kayit.startsWith(oldName + ' (')) {
                             return newName + kayit.substring(oldName.length);
                         }
@@ -4329,71 +4370,83 @@ document.addEventListener('DOMContentLoaded', () => {
     // JSON İçe Aktar (Dosya Yükle) Mantığı
     const btnUploadJsonButtons = document.querySelectorAll('.js-upload-json');
     const inpJsonFile = document.getElementById('inp-json-file');
+    // _meta.tur "seyir-kismi-veri" olan dosyalar yalnızca bu alanlardan listelediklerini günceller.
+    const SEYIR_KISMI_ALANLAR = new Set(('tumOgretmenler ogretmenBranslar ogretmenKulupleri bransListesi dersProgrami ' +
+        'dersProgramiLise dersProgramiOrtaokul dersProgramiDetay dersHavuzuLise dersHavuzuOrtaokul sinifListesi ' +
+        'sinifDersleri sinifDersOgretmen sinifRehberlik nobetciGunluk nobetciTarihli nobetciOgretmenler nobetAlanlari').split(' '));
+    let jsonIceAktariliyor = false;
 
     if (btnUploadJsonButtons.length > 0 && inpJsonFile) {
         btnUploadJsonButtons.forEach(button => button.addEventListener('click', () => {
             inpJsonFile.click();
         }));
 
-        inpJsonFile.addEventListener('change', (e) => {
+        inpJsonFile.addEventListener('change', async (e) => {
             const file = e.target.files[0];
             if (!file) return;
+            inpJsonFile.value = '';
+            if (jsonIceAktariliyor) return;
             if (file.size > 180 * 1024 * 1024) {
                 alert('JSON Dosyası Yüklenemedi: Dosya 180 MB sınırını aşıyor.');
-                inpJsonFile.value = '';
                 return;
             }
 
-            const reader = new FileReader();
-            reader.onload = async (event) => {
-                const oncekiVeri = appData;
-                const oncekiOzel = localStorage.getItem(SEYIR_PRIVATE_STORAGE_KEY);
-                const oncekiAcik = localStorage.getItem(SEYIR_PUBLIC_STORAGE_KEY);
-                let yazildi = false;
-                let eskiMedya = null;
-                let medyaIslemi = false;
-                try {
-                    const prepared = await SeyirBackup.prepare(JSON.parse(event.target.result));
-                    const importedData = prepared.data;
-                    if (typeof importedData !== 'object' || importedData === null) {
-                        throw new Error('Geçersiz JSON formatı.');
-                    }
-                    if (!confirm(
-                        'İçe aktarılan dosya kişisel veri içerebilir ve bu cihazın yerel depolamasına kaydedilecektir. ' +
-                        'Dosyanın yetkili bir kaynaktan geldiğini doğruladınız mı?'
-                    )) {
-                        inpJsonFile.value = '';
-                        return;
-                    }
-                    assertEditor();
-                    pendingMediaWrites++; medyaIslemi = true;
-                    if (prepared.records.length) {
-                        eskiMedya = await SeyirAudioStore.listAll();
-                        const merged = new Map(eskiMedya.map(item => [item.id, item]));
-                        prepared.records.forEach(item => merged.set(item.id, item));
-                        await SeyirAudioStore.replaceAll([...merged.values()], assertEditor);
-                    }
-                    delete importedData._meta;
-                    appData = importedData;
-                    yazildi = true;
-                    saveData();
-                    await loadData(false, true);
-                    BhUI.toast('JSON verileri başarıyla yüklendi ve sisteme kaydedildi!', 'success');
-                } catch (err) {
-                    if (eskiMedya) await SeyirAudioStore.replaceAll(eskiMedya);
+            jsonIceAktariliyor = true;
+            let oncekiVeri;
+            let eskiMedya = null;
+            let medyaDegisti = false;
+            let aktarimBasladi = false;
+            try {
+                const hamVeri = JSON.parse(await file.text());
+                const kismiAktarim = hamVeri?._meta?.tur === 'seyir-kismi-veri';
+                const kismiAlanlar = kismiAktarim ? hamVeri._meta.alanlar : null;
+                if (kismiAktarim && (!Array.isArray(kismiAlanlar) || kismiAlanlar.length === 0 ||
+                    kismiAlanlar.some(alan => !SEYIR_KISMI_ALANLAR.has(alan) || !Object.hasOwn(hamVeri, alan)))) {
+                    throw new Error('Kısmi veri dosyasının alan listesi geçersiz.');
+                }
+                const prepared = await SeyirBackup.prepare(hamVeri);
+                assertEditor();
+                const kapsamMetni = kismiAktarim
+                    ? 'Bu dosya yalnızca şu bölümleri güncelleyecek, diğer verileriniz korunacak:\n• ' +
+                        (hamVeri._meta.aciklama ? String(hamVeri._meta.aciklama) + '\n• ' : '') + kismiAlanlar.join(', ') + '\n\n'
+                    : 'Bu dosya bu cihazdaki tüm Seyir verisinin yerine geçecek.\n\n';
+                if (!confirm(
+                    kapsamMetni +
+                    'İçe aktarılan dosya kişisel veri içerebilir ve bu cihazın yerel depolamasına kaydedilecektir. ' +
+                    'Dosyanın yetkili bir kaynaktan geldiğini doğruladınız mı?'
+                )) return;
+                assertEditor();
+                oncekiVeri = appData;
+                pendingMediaWrites++;
+                aktarimBasladi = true;
+                if (prepared.records.length) {
+                    eskiMedya = await SeyirAudioStore.listAll();
+                    const merged = new Map(eskiMedya.map(item => [item.id, item]));
+                    prepared.records.forEach(item => merged.set(item.id, item));
+                    await SeyirAudioStore.replaceAll([...merged.values()], assertEditor);
+                    medyaDegisti = true;
+                }
+                appData = kismiAktarim
+                    ? Object.assign({}, appData, Object.fromEntries(kismiAlanlar.map(alan => [alan, prepared.data[alan]])))
+                    : prepared.data;
+                saveData();
+            } catch (err) {
+                let geriAlmaHatasi = '';
+                if (aktarimBasladi) {
                     appData = oncekiVeri;
-                    if (yazildi) {
-                        for (const [key, value] of [[SEYIR_PRIVATE_STORAGE_KEY, oncekiOzel], [SEYIR_PUBLIC_STORAGE_KEY, oncekiAcik]]) {
-                            if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
-                        }
-                        try { populateForms(); } catch (_) { /* Mevcut kayıt korunur. */ }
+                    if (medyaDegisti) {
+                        try { await SeyirAudioStore.replaceAll(eskiMedya); }
+                        catch (_) { geriAlmaHatasi = ' Önceki medya geri yüklenemedi.'; }
                     }
-                    loadedPrivateRaw = localStorage.getItem(SEYIR_PRIVATE_STORAGE_KEY);
-                    alert('JSON Dosyası Yüklenemedi: ' + err.message);
-                } finally { if (medyaIslemi) pendingMediaWrites--; }
-                inpJsonFile.value = '';
-            };
-            reader.readAsText(file, 'UTF-8');
+                }
+                alert('JSON Dosyası Yüklenemedi: ' + err.message + geriAlmaHatasi);
+                return;
+            } finally {
+                if (aktarimBasladi) pendingMediaWrites--;
+                jsonIceAktariliyor = false;
+            }
+            populateForms();
+            BhUI.toast('JSON verileri başarıyla yüklendi ve sisteme kaydedildi!', 'success');
         });
     }
 
@@ -4411,6 +4464,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // ══════════════════════════════════════════════════════════════════════
     // 💾 VERİ YÖNETİMİ, AKILLI OTOMATİK YEDEKLEME VE SNAPSHOT MOTORU
     // ══════════════════════════════════════════════════════════════════════
+
+    let backupRunning = false;
+    let sonOtomatikYedekHatasi = '';
 
     function getTarihSaatEtiketi() {
         const now = new Date();
@@ -4553,7 +4609,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 banner.classList.add('active');
                 const kalan = getKalanSureMetni(config.saat || '17:00');
                 statusText.innerHTML = `<i class="fa-solid fa-circle-check" style="color: #10b981;"></i> Otomatik yedekleme <strong>aktif</strong>. Her gün saat <strong>${escapeHtml(config.saat || '17:00')}</strong>'da veya panel sonraki açıldığında telafi yedeği üretilecek.`;
-                countdown.textContent = `Sıradaki Yedek: ${kalan}`;
+                countdown.textContent = sonOtomatikYedekHatasi
+                    ? 'Planlı yedek bekliyor. ' + sonOtomatikYedekHatasi
+                    : `Sıradaki Yedek: ${kalan}`;
             } else {
                 banner.classList.remove('active');
                 statusText.innerHTML = `<i class="fa-solid fa-circle-pause" style="color: #f59e0b;"></i> Otomatik yedekleme <strong>devre dışı</strong>. Yukarıdaki anahtardan aktif edebilirsiniz.`;
@@ -4643,87 +4701,132 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function executeBackupOperation(isAuto = false, planliTarih = '') {
-        formVerileriniOku();
-        saveData();
+        if (backupRunning || pendingMediaWrites) throw new Error('Devam eden işlemin bitmesini bekleyin.');
+        assertEditor();
+        backupRunning = true;
+        try {
+            if (!isAuto) {
+                formVerileriniOku();
+                saveData();
+            }
+            return await writeBackup(isAuto, planliTarih);
+        } finally {
+            backupRunning = false;
+        }
+    }
 
+    async function writeBackup(isAuto, planliTarih) {
+        const savedRaw = loadedPrivateRaw;
+        const saved = JSON.parse(savedRaw);
+        const config = saved.otomatikYedek || {};
+        const hedefTur = config.hedefTur || 'indir';
+        const directoryHandle = chosenDirectoryHandle;
         const timestamp = getTarihSaatEtiketi();
         const dosyaAdi = `seyir-yedek-${timestamp}.json`;
-        const yedekVeri = await SeyirBackup.create(appData);
         // Dahili geçmiş yalnızca yapılandırma anlık görüntüsüdür; medya cihazda kalır.
-        const snapshot = JSON.parse(JSON.stringify(yedekVeri.veri));
+        const snapshot = SeyirDataPolicy.validate(saved);
+        const since = Date.parse(snapshot.veriYonetimi?.sonGozdenGecirme || '');
+        const retention = Math.max(1, Number(gizlilikAyarlari(snapshot).saklamaSuresiGun) || 365) * 86400000;
+        if (!Number.isFinite(since) || since > Date.now() || Date.now() - since > retention) {
+            kisiselAlanlariTemizle(snapshot);
+        }
         delete snapshot.yedekGecmisi;
 
-        const config = appData.otomatikYedek || {};
-        const hedefTur = config.hedefTur || 'indir';
-        let hedefMetni = 'Tarayıcı İndirmeleri';
-
-        if (hedefTur === 'dahili') {
-            hedefMetni = 'Cihaz içi yapılandırma (medya hariç)';
-        } else if (hedefTur === 'klasor') {
-            hedefMetni = config.klasorAdi ? `Klasör: ${config.klasorAdi}` : 'Yerel Klasör';
-            let klasoreYazildi = false;
-            if (chosenDirectoryHandle && 'getFileHandle' in chosenDirectoryHandle) {
-                try {
-                    const opts = { mode: 'readwrite' };
-                    let permission = await chosenDirectoryHandle.queryPermission(opts);
-                    if (permission !== 'granted' && !isAuto) {
-                        permission = await chosenDirectoryHandle.requestPermission(opts);
-                    }
-                    if (permission === 'granted') {
-                        const fileHandle = await chosenDirectoryHandle.getFileHandle(dosyaAdi, { create: true });
-                        const writable = await fileHandle.createWritable();
-                        await writable.write(JSON.stringify(yedekVeri, null, 4));
-                        await writable.close();
-                        klasoreYazildi = true;
-                    }
-                } catch (err) {
-                    console.warn('Yerel klasöre yazılamadı, cihaz içi yedek korunuyor:', err);
-                }
+        function assertBackupSource() {
+            assertEditor();
+            if (pendingMediaWrites || loadedPrivateRaw !== savedRaw) {
+                throw new Error('Yedek hazırlanırken kayıt değişti. Yedeklemeyi yeniden deneyin.');
             }
-            if (!klasoreYazildi && !isAuto) {
-                jsonDosyasiIndir(yedekVeri, dosyaAdi);
-                hedefMetni = 'Tarayıcı İndirmeleri (Yedek)';
-            } else if (!klasoreYazildi) {
-                hedefMetni = 'Cihaz içi yapılandırma (klasör izni bekliyor)';
-            }
-        } else {
-            // 'indir'
-            jsonDosyasiIndir(yedekVeri, dosyaAdi);
-            hedefMetni = 'Tarayıcı İndirmeleri';
         }
 
-        // Yedek geçmişine snapshot olarak kaydet (en fazla 15 kayıt sakla)
-        if (!appData.yedekGecmisi) appData.yedekGecmisi = [];
+        let yedekVeri;
+        let sonuc = 'dahili';
+        let hedefMetni = 'Cihaz içi yapılandırma (medya hariç)';
+        if (hedefTur === 'klasor') {
+            try {
+                if (!directoryHandle) throw new Error('Yerel klasör seçilmedi.');
+                const opts = { mode: 'readwrite' };
+                let izin = await directoryHandle.queryPermission(opts);
+                if (izin !== 'granted' && !isAuto) izin = await directoryHandle.requestPermission(opts);
+                if (izin !== 'granted') throw new Error('Klasörü tekrar seçin veya yazma iznini yenileyin.');
+            } catch (err) {
+                if (isAuto) throw new Error('Yedek dosyası klasöre yazılmadı. ' + err.message);
+                sonuc = 'indir';
+                hedefMetni = 'Tarayıcı indirmesi başlatıldı (klasöre yazılamadı)';
+            }
+        } else if (hedefTur !== 'dahili') {
+            sonuc = 'indir';
+            hedefMetni = 'Tarayıcı indirmesi başlatıldı';
+        }
+        if (hedefTur !== 'dahili') yedekVeri = await SeyirBackup.create(snapshot);
+        assertBackupSource();
+        if (hedefTur === 'klasor' && sonuc !== 'indir') {
+            try {
+                const fileHandle = await directoryHandle.getFileHandle(dosyaAdi, { create: true });
+                const writable = await fileHandle.createWritable();
+                try {
+                    assertBackupSource();
+                    await writable.write(JSON.stringify(yedekVeri, null, 4));
+                    assertBackupSource();
+                    await writable.close();
+                } catch (err) {
+                    await writable.abort().catch(() => {});
+                    throw err;
+                }
+                sonuc = 'klasor';
+                hedefMetni = config.klasorAdi ? `Klasör: ${config.klasorAdi}` : 'Yerel Klasör';
+            } catch (err) {
+                if (isAuto) throw new Error('Yedek dosyası klasöre yazılamadı. ' + err.message);
+                sonuc = 'indir';
+                hedefMetni = 'Tarayıcı indirmesi başlatıldı (klasöre yazılamadı)';
+            }
+        }
+        assertEditor();
+        if (sonuc === 'indir') {
+            assertBackupSource();
+            jsonDosyasiIndir(yedekVeri, dosyaAdi);
+        }
+        // Beklerken kaydedilmiş diğer değişiklikleri koru. Geçmiş yalnız özel kayda yazılır.
+        const guncel = JSON.parse(loadedPrivateRaw);
+        const now = new Date();
         const yeniKayit = {
-            id: 'yedek_' + Date.now(),
-            tarih: new Date().toLocaleString('tr-TR'),
+            id: 'yedek_' + now.getTime(),
+            tarih: now.toLocaleString('tr-TR'),
             dosyaAdi: dosyaAdi,
             hedef: hedefMetni,
-            boyut: ((new Blob([JSON.stringify(yedekVeri)]).size) / 1024).toFixed(1) + ' KB',
+            boyut: (new Blob([JSON.stringify(yedekVeri || snapshot)]).size / 1024).toFixed(1) + ' KB',
             tur: isAuto ? 'Otomatik' : 'Manuel',
             veri: snapshot
         };
-
-        appData.yedekGecmisi.unshift(yeniKayit);
-        if (appData.yedekGecmisi.length > 5) {
-            appData.yedekGecmisi = appData.yedekGecmisi.slice(0, 5);
+        guncel.yedekGecmisi = [yeniKayit, ...(guncel.yedekGecmisi || [])];
+        yedekGecmisiniKucult(guncel);
+        if (sonuc === 'dahili' && guncel.yedekGecmisi[0]?.id !== yeniKayit.id) {
+            throw new Error('Yapılandırma, cihaz içi yedek geçmişi sınırını aşıyor.');
         }
-
-        // Otomatik yedekleme son kayıt saatini ve tarihini güncelle
-        if (!appData.otomatikYedek) appData.otomatikYedek = {};
-        const now = new Date();
-        const pad = (n) => String(n).padStart(2, '0');
-        if (isAuto) {
-            appData.otomatikYedek.sonYedekTarihi = planliTarih || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const guncelConfig = guncel.otomatikYedek;
+        if (guncel.veriYonetimi?.sonGozdenGecirme !== saved.veriYonetimi?.sonGozdenGecirme) {
+            return { sonuc, dosyaAdi, hedefMetni };
         }
-        appData.otomatikYedek.sonYedekZamani = now.toLocaleString('tr-TR');
+        if (isAuto && guncelConfig.aktif && guncelConfig.saat === config.saat &&
+            guncelConfig.hedefTur === config.hedefTur && chosenDirectoryHandle === directoryHandle) {
+            guncelConfig.sonYedekTarihi = planliTarih;
+        }
+        guncelConfig.sonYedekZamani = now.toLocaleString('tr-TR');
+        loadedPrivateRaw = SeyirBackup.commitPrivate(guncel);
+        appData.yedekGecmisi = guncel.yedekGecmisi;
+        appData.otomatikYedek = guncelConfig;
 
-        saveData();
         renderBackupHistory();
         window.updateVeriKPIs();
         syncAutoBackupFormUI();
 
-        return dosyaAdi;
+        return { sonuc, dosyaAdi, hedefMetni };
+    }
+
+    function bildirYedekSonucu({ sonuc, dosyaAdi, hedefMetni }) {
+        if (sonuc === 'dahili') BhUI.toast('Yapılandırma cihaz içi yedek geçmişine kaydedildi.', 'success');
+        else if (sonuc === 'klasor') BhUI.toast(`Yedek dosyası klasöre kaydedildi. ${dosyaAdi}`, 'success');
+        else BhUI.toast(`${hedefMetni}. ${dosyaAdi}`, 'info');
     }
 
     window.restoreFromHistory = async function restoreFromHistory(index) {
@@ -4780,8 +4883,6 @@ document.addEventListener('DOMContentLoaded', () => {
         BhUI.toast('Yedek kaydı silindi.', 'success');
     };
 
-    let autoBackupRunning = false;
-
     function getMostRecentScheduledDate(now, saat) {
         const parts = String(saat || '17:00').split(':').map(Number);
         const scheduled = new Date(now);
@@ -4799,20 +4900,23 @@ document.addEventListener('DOMContentLoaded', () => {
         syncAutoBackupFormUI();
         window.updateVeriKPIs();
 
-        if (!config.aktif || autoBackupRunning || !dataReady || !SEYIR_LOCAL_AUTH?.isAuthenticated()) return;
+        if (!config.aktif || backupRunning || pendingMediaWrites || !dataReady || !SEYIR_LOCAL_AUTH?.isAuthenticated()) return;
 
         const now = new Date();
         const planliTarih = getMostRecentScheduledDate(now, config.saat);
         if (String(config.sonYedekTarihi || '') >= planliTarih) return;
 
-        autoBackupRunning = true;
         try {
-            const dosyaAdi = await executeBackupOperation(true, planliTarih);
-            BhUI.toast(`🕒 Otomatik günlük yedek alındı: ${dosyaAdi}`, 'success');
+            const yedek = await executeBackupOperation(true, planliTarih);
+            sonOtomatikYedekHatasi = '';
+            syncAutoBackupFormUI();
+            bildirYedekSonucu(yedek);
         } catch (err) {
-            console.error('Otomatik yedekleme hatası:', err);
-        } finally {
-            autoBackupRunning = false;
+            if (sonOtomatikYedekHatasi !== err.message) {
+                sonOtomatikYedekHatasi = err.message;
+                syncAutoBackupFormUI();
+                BhUI.toast('Planlı yedek bekliyor. ' + err.message, 'warning');
+            }
         }
     }
 
@@ -4946,8 +5050,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 btnManualNow.disabled = true;
                 btnManualNow.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Yedek Alınıyor...';
                 try {
-                    const dosya = await executeBackupOperation(false);
-                    BhUI.toast(`Test yedeği başarıyla alındı: ${dosya}`, 'success');
+                    bildirYedekSonucu(await executeBackupOperation(false));
                 } catch (err) {
                     BhUI.toast('Yedek alma sırasında hata: ' + err.message, 'error');
                 } finally {
@@ -5864,8 +5967,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('btn-save-teachers')?.addEventListener('click', () => {
         const lines = document.getElementById('inp-teachers-pool').value.split('\n').map(x => x.trim()).filter(x => x);
-        appData.tumOgretmenler = [...new Set(lines)]; // Tekrar edenleri temizle
-        renderNobetciDnD(); // Yeniden çiz
+        const yeniKadro = new Set(lines);
+        const cikarilanlar = (appData.tumOgretmenler || []).filter(ad => !yeniKadro.has(ad.trim()));
+        if (!ogretmenKadrosunuKaydet(cikarilanlar, [...yeniKadro])) return;
         document.getElementById('btn-close-teachers')?.click();
         BhUI.toast('Öğretmen havuzu güncellendi.', 'success');
     });
@@ -11454,14 +11558,8 @@ window.closeVideoPreview = function () {
 
 
 if ('serviceWorker' in navigator) {
-    const hadController = Boolean(navigator.serviceWorker.controller);
-    let updateReloadStarted = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (hadController && !updateReloadStarted) {
-            updateReloadStarted = true;
-            window.location.reload();
-        }
-    });
+    // Güncellemeler son Seyir sekmesi kapanana kadar bekler.
+    // Otomatik yenileme taslakları ve devam eden medya/yedek işlemlerini kaybettirir.
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(registration => {
         registration.update().catch(() => {});
         setInterval(() => registration.update().catch(() => {}), 60 * 60 * 1000);

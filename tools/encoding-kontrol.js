@@ -18,7 +18,7 @@ const fs = require('fs');
 const path = require('path');
 
 const KOK = path.resolve(__dirname, '..');
-const UZANTILAR = ['.html', '.css', '.js', '.json', '.md', '.php'];
+const UZANTILAR = ['.html', '.css', '.js', '.mjs', '.json', '.jsonc', '.md', '.php'];
 // Sürümü sabitlenmiş üçüncü taraf vendor kodu kendi dağıtım biçiminde tutulur.
 const ATLA = new Set(['node_modules', '.git', 'meb_images', 'tools', 'vendor']);
 
