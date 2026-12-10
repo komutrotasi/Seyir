@@ -3563,7 +3563,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ];
             saveData();
         }
-        if (!Array.isArray(appData.dersProgramiLise) || appData.dersProgramiLise.length <= 1) {
+        if (!Array.isArray(appData.dersProgramiLise) || appData.dersProgramiLise.length === 0) {
             appData.dersProgramiLise = [
                 { ders: "1. Ders", saat: "08:30 - 09:10" },
                 { ders: "2. Ders", saat: "09:20 - 10:00" },

@@ -6,6 +6,20 @@ Alan adı `https://seyir.komutrotasi.com` olarak korunur.
 
 ## Yeni yayın
 
+GitHub Actions, `main` dalı güncellendiğinde Worker ve tarayıcı testlerini
+çalıştırır. Testler geçince aynı commit'ten izin listeli paketi üretir,
+`seyir-komutrotasi` Worker'ını dağıtır ve sunulan pano, panel ve Service
+Worker dosyalarının SHA-256 özetlerini paketle karşılaştırır. Pull request
+koşuları testleri çalıştırır. GitHub Actions'taki **Seyir Cloudflare yayını**
+iş akışı, güncel `main` için elle de çalıştırılabilir.
+
+Bir defalık yetkilendirmede GitHub `production` ortamına
+`CLOUDFLARE_ACCOUNT_ID` ve `CLOUDFLARE_API_TOKEN` secret'ları eklenir.
+Cloudflare'da mevcut Seyir Worker'ını dağıtabilen, mümkün olan en dar
+kapsamlı bir API token kullanılır. [Cloudflare GitHub Actions kurulumu](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+
+### Yerel yayın
+
 Depo dışında, daha önce bulunmayan bir hedef kullanılır:
 
 ```bash
@@ -18,7 +32,7 @@ npx --yes --package=node@22 --package=wrangler@4.158.0 -- wrangler deploy --conf
 Doğrulama testi Node.js ve PHP CLI kullanır. PHP yalnız mevcut
 ayrıştırıcıyla sonuç eşliğini karşılaştırmak içindir; Cloudflare'da PHP
 çalışmaz. Wrangler en az Node 22 gerektirir; yukarıdaki komut sistemdeki
-Node kurulumunu değiştirmez. Bir GitHub otomatik yayın bağlantısı kurulmadı.
+Node kurulumunu değiştirmez.
 
 Paketleyici boş veri şablonunu, dosya boyutlarını, yerel varlık
 başvurularını ve SHA-256 özetlerini denetler. `site/` yalnız çalışma zamanı
