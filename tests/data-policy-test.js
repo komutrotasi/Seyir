@@ -45,3 +45,36 @@ assert.deepEqual(policy.validate({ ogretmenKulupleri: kulupler }).ogretmenKulupl
 assert.throws(() => policy.validate({ ogretmenKulupleri: [{ ad: 'x' }] }), /liste/);
 assert.deepEqual(policy.clearPersonnel({ ogretmenKulupleri: kulupler }).ogretmenKulupleri, []);
 console.log('Öğretmen kulüpleri: yalnızca yönetimde kalma, doğrulama ve saklama temizliği testleri geçti.');
+
+const cikarilan = 'Sentetik A';
+const kalan = 'Sentetik A Ek';
+const tamamlama = { saat: 2, sinif: '9/A', dersAdi: 'Test', nobetci: kalan, izinli: 'Sentetik B' };
+const kadro = policy.validate({
+    tumOgretmenler: [cikarilan, kalan], ogretmenler: [cikarilan, kalan],
+    ogretmenBranslar: [cikarilan + ': Test', kalan + ' : Test'],
+    ogretmenKulupleri: [cikarilan + ' : Test', kalan + ' : Test'],
+    nobetciOgretmenler: [cikarilan, kalan],
+    nobetciGunluk: { Pazartesi: [cikarilan + '(Bahçe)', kalan + ' (Bahçe)'] },
+    nobetciTarihli: { '2026-11-16': [cikarilan + ' (Bahçe)'], '2026-11-17': [kalan] },
+    sinifRehberlik: { '9/A': cikarilan, '9/B': kalan },
+    sinifDersOgretmen: { '9/A': { Test: cikarilan, Korunan: kalan } },
+    dersProgramiDetay: { '9/A': { Pazartesi: { 1: { ders: 'Korunan', hoca: cikarilan, ogretmen: kalan },
+        2: { ders: 'Test', hoca: cikarilan, ogretmen: cikarilan } } } },
+    tamamlamaAtamalari: { Pazartesi: [tamamlama, { ...tamamlama, nobetci: cikarilan }, { ...tamamlama, izinli: cikarilan }] }
+});
+const etki = policy.removeTeacherAssignments(kadro, [cikarilan]);
+assert.deepEqual(kadro.tumOgretmenler, [kalan]);
+assert.deepEqual(kadro.ogretmenler, [kalan]);
+assert.deepEqual(kadro.ogretmenBranslar, [kalan + ' : Test']);
+assert.deepEqual(kadro.ogretmenKulupleri, [kalan + ' : Test']);
+assert.deepEqual(kadro.nobetciOgretmenler, [kalan]);
+assert.deepEqual(kadro.nobetciGunluk, { Pazartesi: [kalan + ' (Bahçe)'] });
+assert.deepEqual(kadro.nobetciTarihli, { '2026-11-16': [], '2026-11-17': [kalan] });
+assert.deepEqual(kadro.sinifRehberlik, { '9/B': kalan });
+assert.deepEqual(kadro.sinifDersOgretmen, { '9/A': { Korunan: kalan } });
+assert.deepEqual(kadro.dersProgramiDetay['9/A'].Pazartesi, [{}, { ders: 'Korunan', ogretmen: kalan }, { ders: 'Test' }]);
+assert.deepEqual(kadro.tamamlamaAtamalari.Pazartesi, [tamamlama]);
+assert.equal(etki.get('Ders tamamlama').count, 2);
+assert.deepEqual([...etki.get('Tarihli nöbet').locations], ['2026-11-16']);
+assert.equal(policy.removeTeacherAssignments(kadro, [cikarilan]).size, 0);
+console.log('Kadrodan silinen öğretmenin atamaları temizlendi, dersler ve diğer personelin atamaları korundu.');

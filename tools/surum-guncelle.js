@@ -55,7 +55,11 @@ for (const htmlAd of HEDEF_HTML) {
                 console.log(`  ⚠️  ${htmlAd}: ${varlikYolu} bulunamadı, sürüm korunuyor.`);
                 return tam;
             }
-            const yeniSurum = `${tarihDamgasi(varlikTam)}_${icerikOzeti(varlikTam)}`;
+            const ozet = icerikOzeti(varlikTam);
+            // Git checkout/arşiv açma mtime'ı değiştirir; aynı içerik aynı etiketi korur.
+            const yeniSurum = new RegExp(`^\\d{8}_${ozet}$`).test(eskiSurum)
+                ? eskiSurum
+                : `${tarihDamgasi(varlikTam)}_${ozet}`;
             if (eskiSurum === yeniSurum) {
                 console.log(`  ✓  ${htmlAd}: ${varlikYolu}  (güncel: ${yeniSurum})`);
             } else {

@@ -11,6 +11,9 @@ commands=[['node','tools/encoding-kontrol.js'],['node','tools/guvenlik-kontrol.j
 commands += [['node','--check',str(f)] for f in [*Path('js').glob('*.js'),*Path('tools').glob('*.js'),Path('sw.js')]]
 commands += [['php','-l',str(f)] for f in Path('.').rglob('*.php') if '.git' not in f.parts]
 commands += [['php','tests/meb-parser-test.php']]
+commands += [[sys.executable,'tests/service-worker-update-test.py']]
+commands += [[sys.executable,'tests/publication-boundary-test.py']]
+commands += [[sys.executable,'tests/release-reproducibility-test.py']]
 for command in commands:
  print('Kontrol:', ' '.join(command),flush=True);subprocess.run(command,check=True)
 with socket.socket() as s:
@@ -23,14 +26,14 @@ with tempfile.TemporaryFile() as log:
    try:
     urllib.request.urlopen(base+'/index.html',timeout=1);break
    except OSError:time.sleep(.1)
-  for route in ['/.git/HEAD','/README.md','/tests/data-policy-test.js','/data/test.private.json','/%2e%2e/.git/HEAD','/tools/dev-router.php']:
+  for route in ['/.git/HEAD','/README.md','/tests/data-policy-test.js','/data/test.private.json','/data/test.pdf','/data/test.XLSX','/data/unknown.json','/img/test.pdf','/%2e%2e/.git/HEAD','/tools/dev-router.php']:
    try: urllib.request.urlopen(base+route);raise AssertionError('Dosya açığa çıktı: '+route)
    except urllib.error.HTTPError as e: assert e.code==404,(route,e.code)
   for route in ['/fetch-haberler.php','/fetch-gorsel.php']:
    try: urllib.request.urlopen(base+route);raise AssertionError('Geçersiz aracı isteği kabul edildi: '+route)
    except urllib.error.HTTPError as e: assert e.code in [400,403,405],(route,e.code)
   env={**os.environ,'SEYIR_TEST_URL':base}
-  for file,args in [('browser-regression.py',['3']),('pano-runtime-test.py',[]),('offline-freshness-test.py',[]),('storage-backup-test.py',[]),('auto-backup-test.py',[]),('session-test.py',[]),('resource-lifecycle-test.py',[]),('api-freshness-test.py',[]),('remediation-2026-10-04-test.py',[]),('news-persistence-test.py',[])]:
+  for file,args in [('browser-regression.py',['3']),('pano-runtime-test.py',[]),('offline-freshness-test.py',[]),('storage-backup-test.py',[]),('auto-backup-test.py',[]),('teacher-removal-test.py',[]),('session-test.py',[]),('resource-lifecycle-test.py',[]),('api-freshness-test.py',[]),('remediation-2026-10-04-test.py',[]),('news-persistence-test.py',[])]:
    print('Tarayıcı:',file,flush=True);subprocess.run([sys.executable,'tests/'+file,*args],env=env,check=True)
  finally:
   server.terminate();server.wait(timeout=5)

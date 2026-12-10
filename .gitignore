@@ -1,6 +1,15 @@
 # Gizli Veriler
 *.private.json
 
+# data/ yalnızca açık çalışma zamanı şablonlarını içerir.
+# Kurum belgeleri ve yedekler depo/web kökü dışında tutulur.
+/data/*
+!/data/.htaccess
+!/data/data.json
+!/data/dini_icerik.json
+!/data/meb_haberler.json
+!/data/VERI-SEMASI.md
+
 # Log ve Geçici Dosyalar
 data/php_errors.log
 data/*.tmp
@@ -18,3 +27,12 @@ desktop.ini
 *.swp
 *.swo
 *~
+
+# Cloudflare yerel çalışma önbelleği
+.wrangler/
+
+# Yerel kimlik bilgileri/ortam değişkenleri kaynak depoya eklenmez.
+.env
+.env.*
+.dev.vars
+.dev.vars.*

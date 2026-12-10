@@ -101,6 +101,11 @@ yazılmazlar.
 | `sinifListesi` | `string[]` | Sınıf adları (ör. `"9-A"`). |
 | `sinifRehberlik` | `object` | `{ "<sınıf>": "<rehber öğretmen adı>" }`. |
 
+Bir öğretmen kadrodan çıkarıldığında, onay ekranı etkilenen atamaları gösterir.
+Onaydan sonra aktif nöbet, rehberlik, ders ve ders tamamlama atamaları temizlenir.
+Ders programındaki ders ve saat korunur. Boşalan tarihli nöbet kaydı boş liste
+olarak kalır, böylece pano o gün için haftalık çizelgeye dönmez.
+
 ---
 
 ## 🛡️ Nöbet Alanları
@@ -120,7 +125,8 @@ personel adı gizlilik ayarıyla biçimlendirilerek yayınlanır.
 
 `_meta.tur` değeri `"seyir-kismi-veri"` olan bir JSON, "JSON Yükle" ile yüklendiğinde
 mevcut kaydın yerine geçmez; yalnızca `_meta.alanlar` listesindeki üst düzey alanları
-günceller. İzin verilen alanlar: öğretmen, branş, kulüp, ders saati, sınıf programı,
+günceller. Eksik, boş veya geçersiz alan listesiyle içe aktarma başlamaz.
+İzin verilen alanlar: öğretmen, branş, kulüp, ders saati, sınıf programı,
 ders havuzu, sınıf, rehberlik ve nöbet alanları. Örnek:
 
 ```json

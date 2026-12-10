@@ -1865,14 +1865,7 @@ const PanoTV = (function () {
 
         // ─── PWA Service Worker Kaydı ───
         if ('serviceWorker' in navigator) {
-            const hadController = Boolean(navigator.serviceWorker.controller);
-            let updateReloadStarted = false;
-            navigator.serviceWorker.addEventListener('controllerchange', () => {
-                if (hadController && !updateReloadStarted) {
-                    updateReloadStarted = true;
-                    window.location.reload();
-                }
-            });
+            // Yeni sürüm son Seyir sekmesi kapanınca etkinleşir; yayın yenilenmez.
             navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
                 console.info('[Seyir] Service Worker kayıt OK, kapsam:', reg.scope);
                 reg.update().catch(() => {});

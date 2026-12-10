@@ -1,0 +1,74 @@
+# Seyir — Cloudflare yayını
+
+6 Kasım 2026: Seyir, statik varlıkları ve haber/görsel köprüsüyle
+`seyir-komutrotasi` adlı Cloudflare Worker üzerinde çalışır.
+Alan adı `https://seyir.komutrotasi.com` olarak korunur.
+
+## Yeni yayın
+
+Depo dışında, daha önce bulunmayan bir hedef kullanılır:
+
+```bash
+node tools/encoding-kontrol.js
+node tests/cloudflare-worker-test.mjs
+node tools/cloudflare-paketi.js /var/tmp/seyir-yeni-yayin
+npx --yes --package=node@22 --package=wrangler@4.158.0 -- wrangler deploy --config /var/tmp/seyir-yeni-yayin/wrangler.jsonc
+```
+
+Doğrulama testi Node.js ve PHP CLI kullanır. PHP yalnız mevcut
+ayrıştırıcıyla sonuç eşliğini karşılaştırmak içindir; Cloudflare'da PHP
+çalışmaz. Wrangler en az Node 22 gerektirir; yukarıdaki komut sistemdeki
+Node kurulumunu değiştirmez. Bir GitHub otomatik yayın bağlantısı kurulmadı.
+
+Paketleyici boş veri şablonunu, dosya boyutlarını, yerel varlık
+başvurularını ve SHA-256 özetlerini denetler. `site/` yalnız çalışma zamanı
+dosyaları içerir. Yerel PDF'ler, özel veri dosyaları, kaynak PHP, testler,
+belgeler, `.git`, `config/` ve `lib/` yayımlanmaz. Manifest web kökü
+dışındadır. Kaynak ağacının tamamı web köküne yüklenmez.
+
+## Haber ve görsel servisleri
+
+- `/fetch-haberler.php`: aynı kökenden POST, URL kodlu form, en fazla
+  8 KiB istek ve 3 MiB kaynak yanıtı. Yeni MEB haber şeridi ve manşet
+  yapıları dahil sekiz HTML örneğinde PHP sonuç eşliği test edilir.
+  Tanınmayan içerik 422 döner.
+- `/fetch-gorsel.php`: aynı köken Referer ve GET; en fazla 8 MiB JPEG,
+  PNG, GIF veya WebP. SVG/HTML iletilmez. Görsel yalnız tarayıcıda
+  önbelleklenir; Worker görsel dosyası oluşturmaz.
+- `/admin.php`: eski bağlantıları `/admin.html` adresine yönlendirir.
+- Eski `.php` URL'leri uyumluluk için korunur; bu yolları JavaScript
+  Worker yanıtlar. Diğer statik yollar Workers Assets tarafından sunulur.
+
+Kaynak adresi yalnız HTTPS `meb.k12.tr`/`meb.gov.tr` ve alt alanları
+olabilir. Kimlik bilgili adresler, standart dışı portlar, özel/rezerve
+DNS hedefleri ve uzak yönlendirmeler reddedilir. Bağlantı ve gövde okuma
+süresi sınırlandırılır; çağıranın cookie/Authorization bilgileri MEB'e
+aktarılmaz. Workers fetch, PHP cURL'ün IP sabitleme ayarını birebir
+sunmaz; uyarlama bağlantı öncesi A/AAAA doğrulaması kullanır.
+
+İstek sınırları Cloudflare'ın yerleşik Rate Limiting bağlarıyla uygulanır:
+haber için 12/dakika, görsel için 180/dakika. Anahtar IP'nin SHA-256
+özetidir. Sayaçlar konuma göre yaklaşık çalışır; küresel kesin sayaç
+veya uygulama veritabanı değildir. Bağ eksikse servis 503 ile reddeder.
+Bu davranış [Cloudflare Rate Limiting belgesinde](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
+açıklanır. Ham IP için uygulama günlüğü eklenmez; Worker gözlemlenebilirlik
+günlükleri kapalıdır.
+
+Okul ayarları, personel, yerel medya ve kullanıcı yedekleri tarayıcıda
+kalmaya devam eder. Site origin'i değişmediği için mevcut tarayıcı
+verisinin anahtarları değiştirilmez.
+
+## Geri dönüş
+
+Önce Cloudflare'daki mevcut Worker sürümünü ve dağıtım kimliğini kaydedin.
+Bir önceki doğrulanmış Worker sürümüne dönüş yapılabilir. İlk Worker
+sürümünden önceki PHP barındırmaya dönüş, eski sağlayıcıdaki dosyalar ve
+doğrulanmış DNS hedefiyle ayrı bir işlem gerektirir. Eski hostingde
+dosya, hizmet veya posta kaydı silinmedi. Ana alanın Pages yayını ve
+e-posta kayıtları bu geçişin kapsamı dışındadır.
+
+Canlı kabulde HTTPS sertifika doğrulaması kapatılmaz. Statik dosya
+özetleri paketle karşılaştırılır; negatif kaynak yolları 404, yanlış
+yöntemler 405 vermelidir. Haber yenileme ve görsel aracısı gerçek bir MEB
+kaynağıyla denetlenir. HTTP kabulü, kullanıcının TV/masaüstü/mobil
+tarayıcısındaki etkileşimli kabulün yerine geçmez.

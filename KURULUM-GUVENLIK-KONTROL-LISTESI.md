@@ -66,6 +66,7 @@ Teknik seçenekler tek başına hukuki uyum garantisi değildir.
 node tools/encoding-kontrol.js
 node tools/guvenlik-kontrol.js
 node tools/surum-guncelle.js --kontrol
+python3 tests/publication-boundary-test.py
 node --check js/local-auth.js
 node --check js/seyir.js
 node --check js/admin.js
@@ -81,11 +82,23 @@ Kullanıcı tarafından ayrıca ilk parola oluşturma, giriş/çıkış, parola 
 alma, veri silme ve farklı MEB temalarından haber çekme işlemleri gerçek tarayıcıda manuel
 olarak denenmelidir.
 
+Yayın sınırı testi geçici kaynak kopyasına sentetik belgeler ekler; Git ignore,
+güvenlik kontrolü ve iki yayın paketini doğrular. PHP, Apache ve Nginx kuruluysa
+gerçek HTTP erişim testlerini de çalıştırır; bulunmayan sunucu kontrollerini
+`ATLANDI` olarak bildirir. `SEYIR_TEST_PHP`, `SEYIR_TEST_APACHE`,
+`SEYIR_APACHE_MODULES` ve `SEYIR_TEST_NGINX` ile geçici ikili yolları verilebilir.
+
 
 ## 7. Dağıtım sınırı
 
 Geliştirme sunucusunu `./baslat-seyir.sh` / `BASLAT-SEYIR.bat` ile yalnızca `127.0.0.1` üzerinde çalıştırın. Bu betikler `tools/dev-router.php` izin listesini uygular. PHP dahili sunucusu `.htaccess` okumaz.
 
 Genel ağda HTTPS, Apache/Nginx erişim kuralları ve yanıt başlıkları ayrıca doğrulanmalıdır. `.git`, `tests`, `tools`, özel yedekler ve eski okul görsellerini dağıtmayın. Kaynak deposunun tamamını web köküne kopyalamayın. `node tools/dagitim-hazirla.js /tmp/seyir-yayin` temiz izin listeli paket oluşturur; bu bir yayınlama işlemi değildir.
+
+Personel çizelgelerini (PDF/Excel), özel JSON dosyalarını ve yerel yedekleri web kökü
+dışında, erişimi sınırlandırılmış bir klasörde saklayın. Dosyalar yönetim panelinde
+buradan seçilebilir; sunucuya kopyalanmaz. `data/` üzerinden yalnız `data.json`,
+`dini_icerik.json` ve `meb_haberler.json` sunulur. Git ignore kuralı web erişimini
+engellemez; sunucu kuralları ve izin listeli paket birlikte kullanılmalıdır.
 
 Toplu doğrulama: `python3 tools/test-runner.py`. Gerçek TV/tahta üzerinde ses izni, yeniden başlatma ve en az bir tam okul günü açık kalma kontrolü ayrıca yapılmalıdır.

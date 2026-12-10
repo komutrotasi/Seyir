@@ -25,6 +25,65 @@ function seyirTemizHaberBasligi($deger) {
     return trim((string) $metin);
 }
 
+function seyirYeniTemaMebUrl($deger, $kaynakBase) {
+    if (preg_match('~[\x00-\x20\x7f]|\\\\~', $deger)) return '';
+    $adres = seyirMutlakMebUrl($deger, $kaynakBase);
+    $parcalar = parse_url($adres);
+    if (($parcalar['scheme'] ?? '') !== 'https' ||
+        !preg_match('~(?:^|\.)meb\.(?:k12|gov)\.tr$~iD', $parcalar['host'] ?? '') ||
+        isset($parcalar['user']) || isset($parcalar['pass']) ||
+        (isset($parcalar['port']) && $parcalar['port'] !== 443)) return '';
+    return explode('#', $adres, 2)[0];
+}
+
+function seyirYeniTemaMebHaberleri($html, $kaynakBase) {
+    $kartlar = array();
+    $mansetler = array();
+    preg_match_all('~<a\b([^>]*)>(.*?)</a\s*>~is', $html, $baglantilar, PREG_SET_ORDER);
+    foreach ($baglantilar as $baglanti) {
+        $siniflar = preg_split('/\s+/', seyirHtmlOzellikDegeri($baglanti[1], 'class'));
+        $kart = in_array('haber-karti', $siniflar, true);
+        if (!$kart && !in_array('manset-haber-link', $siniflar, true)) continue;
+
+        $link = seyirYeniTemaMebUrl(seyirHtmlOzellikDegeri($baglanti[1], 'href'), $kaynakBase);
+        if (!preg_match('~^/icerikler/[^/]+_\d+\.html$~iD', parse_url($link, PHP_URL_PATH) ?? '')) continue;
+
+        preg_match('~<img\b([^>]*)>~is', $baglanti[2], $img);
+        $ozellikler = $img[1] ?? '';
+        $gorsel = seyirYeniTemaMebUrl(seyirHtmlOzellikDegeri($ozellikler, 'data-src'), $kaynakBase)
+            ?: seyirYeniTemaMebUrl(seyirHtmlOzellikDegeri($ozellikler, 'src'), $kaynakBase);
+
+        $baslik = $baglanti[2];
+        if ($kart) {
+            preg_match('~<h[1-6]\b[^>]*>(.*?)</h[1-6]\s*>~is', $baglanti[2], $baslikEslesmesi);
+            $baslik = $baslikEslesmesi[1] ?? '';
+        }
+        $baslik = seyirTemizHaberBasligi($baslik)
+            ?: seyirHtmlOzellikDegeri($ozellikler, 'alt');
+
+        // Manşette başlık ve görsel aynı haberin ayrı bağlantılarında gelebilir.
+        if ($kart) {
+            if (!isset($kartlar[$link])) $kartlar[$link] = array('baslik' => $baslik, 'gorsel' => $gorsel);
+        } else {
+            $eski = $mansetler[$link] ?? array('baslik' => '', 'gorsel' => '');
+            $mansetler[$link] = array('baslik' => $eski['baslik'] ?: $baslik, 'gorsel' => $eski['gorsel'] ?: $gorsel);
+        }
+    }
+
+    $haberler = array();
+    foreach (array($kartlar, $mansetler) as $kayitlar) {
+        foreach ($kayitlar as $link => $kayit) {
+            if ($kayit['baslik'] === '') continue;
+            $gorsel = $kayit['gorsel'] ?: ($mansetler[$link]['gorsel'] ?? '');
+            $haberler[] = array('tip' => $gorsel === '' ? 'metin' : 'slider',
+                'baslik' => $kayit['baslik'], 'gorsel' => $gorsel, 'link' => $link);
+            if (count($haberler) >= 12) break;
+        }
+        if ($haberler) break;
+    }
+    return $haberler;
+}
+
 function seyirGenelMebSliderHaberleri($html, $kaynakBase) {
     $sonuclar = array();
     $baslangicDesenleri = array(
@@ -129,6 +188,11 @@ function seyirMebHaberleriniAyristir($html, $kaynakBase) {
     if (count($haberler) === 0) {
         $haberler = seyirGenelMebSliderHaberleri($html, $kaynakBase);
         if (count($haberler) > 0) $ayristirici = 'genel-meb-slider';
+    }
+
+    if (count($haberler) === 0) {
+        $haberler = seyirYeniTemaMebHaberleri($html, $kaynakBase);
+        if (count($haberler) > 0) $ayristirici = 'meb-yeni-tema';
     }
 
     if (preg_match('/<div[^>]+id="haber_blok"[^>]*>(.*?)<div\s+class="row">/si', $html, $m)) {

@@ -1,6 +1,6 @@
 /* Seyir: sürümlü uygulama kabuğu; kapsamı ve boyutu sınırlı çalışma önbelleği. */
 // GENERATED-PRECACHE-START
-const RELEASE = "f34cb86490f7bb60";
+const RELEASE = "741f6670a06298a3";
 const PRECACHE_ASSETS = [
     "./",
     "./index.html",
@@ -17,15 +17,15 @@ const PRECACHE_ASSETS = [
     "./css/fontawesome.min.css?v=20260930_ded1c367",
     "./css/seyir.css?v=20261004_09b1c70a",
     "./js/sehir-koordinat.js?v=20260930_5f6f637b",
-    "./js/data-policy.js?v=20261021_2941bdba",
+    "./js/data-policy.js?v=20261115_088b7ac1",
     "./js/audio-store.js?v=20261004_2a96b2ca",
-    "./js/seyir.js?v=20261021_7e56bc76",
+    "./js/seyir.js?v=20261110_7729bc04",
     "./css/admin.css?v=20260930_618c0129",
     "./js/vendor/xlsx.full.min.js?v=20260930_6b3130af",
-    "./js/backup.js?v=20261004_de700fb2",
+    "./js/backup.js?v=20261115_f5315ed0",
     "./js/backup-handle-store.js?v=20261004_91354023",
     "./js/local-auth.js?v=20261004_aa39bc11",
-    "./js/admin.js?v=20261021_921d3c58"
+    "./js/admin.js?v=20261115_dc60dd1d"
 ];
 // GENERATED-PRECACHE-END
 const PREFIX = 'seyir-' + encodeURIComponent(new URL(self.registration.scope).pathname) + '-';
@@ -35,9 +35,10 @@ const ASSETS = new Set(PRECACHE_ASSETS.map(path => new URL(path, self.registrati
 
 self.addEventListener('install', event => {
     // Tek bir zorunlu varlık bile eksikse eski çalışan sürüm korunur.
+    // Açık sekmelerdeki taslak, medya işlemi ve yayın kesilmez. Yeni sürüm,
+    // eski sürümün kullandığı son sekme kapanınca tarayıcı tarafından etkinleşir.
     event.waitUntil(caches.open(CACHE_NAME)
-        .then(cache => cache.addAll(PRECACHE_ASSETS.map(url => new Request(url, { cache: 'reload' }))))
-        .then(() => self.skipWaiting()));
+        .then(cache => cache.addAll(PRECACHE_ASSETS.map(url => new Request(url, { cache: 'reload' })))));
 });
 self.addEventListener('activate', event => {
     event.waitUntil((async () => {
@@ -51,11 +52,6 @@ self.addEventListener('activate', event => {
         } catch (_) {}
         await self.clients.claim();
     })());
-});
-self.addEventListener('message', event => {
-    if (event.data && event.data.type === 'SKIP_WAITING') {
-        self.skipWaiting();
-    }
 });
 const unavailable = () => new Response('İçerik çevrimdışı kullanılamıyor.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 async function network(request) {

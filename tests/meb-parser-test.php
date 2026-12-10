@@ -7,7 +7,9 @@ $senaryolar = array(
     array('tema-main-carousel.html', 'genel-meb-slider', 'TEKNOFEST Başarısı'),
     array('tema6-kutlugun.html', 'genel-meb-slider', 'Öğrenciler Sümela Manastırı’nı Ziyaret Etti'),
     array('tema-main-slider.html', 'genel-meb-slider', 'Kitap Okuma Etkinliği'),
-    array('tema-okul-haberler.html', 'genel-meb-slider', 'Okullar Arası Spor Turnuvası')
+    array('tema-okul-haberler.html', 'genel-meb-slider', 'Okullar Arası Spor Turnuvası'),
+    array('tema-yeni-haber-seridi.html', 'meb-yeni-tema', 'Bilim & Sanat Etkinliği'),
+    array('tema-yeni-manset.html', 'meb-yeni-tema', 'Kütüphane Gezisi')
 );
 
 $hata = 0;
@@ -20,6 +22,14 @@ foreach ($senaryolar as $senaryo) {
         && ($ilk['baslik'] ?? '') === $senaryo[2]
         && strpos((string) ($ilk['link'] ?? ''), 'https://ornek.meb.k12.tr/') === 0
         && strpos((string) ($ilk['gorsel'] ?? ''), 'https://ornek.meb.k12.tr/') === 0;
+    if ($senaryo[0] === 'tema-yeni-haber-seridi.html') {
+        $basarili = $basarili
+            && array_column($sonuc['haberler'], 'baslik') === array('Bilim & Sanat Etkinliği', 'İkinci haber', 'Görselsiz haber')
+            && array_column($sonuc['haberler'], 'gorsel') === array(
+                'https://ornek.meb.k12.tr/meb_iys_dosyalar/deneme.jpg', 'https://ornek.meb.k12.tr/ikinci.jpg', ''
+            )
+            && array_column($sonuc['haberler'], 'tip') === array('slider', 'slider', 'metin');
+    }
     if (!$basarili) {
         $hata++;
         fwrite(STDERR, 'BAŞARISIZ: ' . $senaryo[0] . PHP_EOL);
