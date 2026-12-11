@@ -214,6 +214,7 @@ const PanoTV = (function () {
 
             // ✅ ÖNCE: Sayfayı hemen render et (ağ beklemeden)
             renderData();
+            mebDuyurulariniYenile();
 
             // Eğer interval yoksa (ilk yükleme ise) başlat
             if (!carouselInterval) {
@@ -512,6 +513,19 @@ const PanoTV = (function () {
 
     window.duyuruGridIndex = 0;
 
+    function aktifDuyurular() {
+        return (panoData.duyurular || []).filter(duyuru => duyuru.aktif !== false);
+    }
+
+    function mebDuyuruKaynagi() {
+        return panoData?.ayarlar?.mebDuyurularAktif === true
+            ? SeyirMebDuyurular.kaynakAdresi(panoData.okulWebSiteUrl) : '';
+    }
+
+    async function mebDuyurulariniYenile() {
+        if (await SeyirMebDuyurular.yenile(mebDuyuruKaynagi(), mebDuyuruKaynagi)) renderDuyuruGrid();
+    }
+
     function renderDuyuruGrid() {
         const duyuruGrid = document.getElementById('pano-duyuru-grid');
         const tickerWrapper = document.getElementById('pano-ticker-wrapper');
@@ -567,7 +581,8 @@ const PanoTV = (function () {
             }
 
             if (duyuruGrid) {
-                const duyurular = panoData.duyurular || [];
+                const mebDuyurular = new Set(SeyirMebDuyurular.oku(mebDuyuruKaynagi()));
+                const duyurular = [...aktifDuyurular(), ...mebDuyurular];
                 const sinavlar = panoData.sinavlar || [];
 
                 // Sınavları duyuru formatına çevir ve zaman durumunu hesapla
@@ -607,16 +622,13 @@ const PanoTV = (function () {
                     }
 
                     const turText = s.tur ? escapeHtml(s.tur) : 'Ortak Sınav';
-                    const dersText = escapeHtml(s.ders || 'Ders');
                     const saatBilgisi = s.dersSaati
                         ? `${escapeHtml(s.dersSaati)}${s.saat ? ' (' + escapeHtml(s.saat) + ')' : ''}`
                         : (s.saat ? escapeHtml(s.saat) : 'Ders Saati');
 
                     return {
-                        baslik: `${dersText} Sınavı`,
+                        baslik: `${s.ders || 'Ders'} Sınavı`,
                         icerik: `<b>Kapsam:</b> ${turText}<br><b>Sınıflar:</b> ${escapeHtml(s.siniflar || '-')}<br><b>Tarih & Saat:</b> 📅 ${escapeHtml(s.tarih || '')} &nbsp;·&nbsp; ⏰ ${saatBilgisi}`,
-                        icerikHtml: true,
-                        isSinav: true,
                         sinavBadge: countdownText,
                         sinavBadgeColor: countdownColor,
                         isToday,
@@ -628,7 +640,8 @@ const PanoTV = (function () {
                 });
 
                 // Sınavları sırala (Bugün, Yarın, en yakın tarihliler önce; geçmişler en sona)
-                const sortedSinavlar = [...formattedSinavlar].sort((a, b) => {
+                const sinavKartlari = new Set(formattedSinavlar);
+                const sortedSinavlar = formattedSinavlar.sort((a, b) => {
                     if (a.isToday && !b.isToday) return -1;
                     if (!a.isToday && b.isToday) return 1;
                     if (a.isTomorrow && !b.isTomorrow) return -1;
@@ -685,7 +698,9 @@ const PanoTV = (function () {
                         displayItems.push(allItems[(startIdx + i) % total]);
                     }
 
-                    displayItems.forEach((item, idx) => {
+                    displayItems.forEach(item => {
+                        const sinavKarti = sinavKartlari.has(item);
+                        const mebKarti = mebDuyurular.has(item);
                         const renk = String(item.renk || '').toLowerCase();
                         let itemEmoji = '📢';
                         let themeColor = '#3b82f6';
@@ -693,7 +708,7 @@ const PanoTV = (function () {
                         let borderColor = 'rgba(59, 130, 246, 0.5)';
                         let badgeText = 'Genel Duyuru';
 
-                        if (item.isSinav) {
+                        if (sinavKarti) {
                             itemEmoji = '📝';
                             themeColor = item.sinavBadgeColor || '#60a5fa';
                             borderColor = item.isToday ? 'rgba(239, 68, 68, 0.6)' : (item.isTomorrow ? 'rgba(245, 158, 11, 0.6)' : 'rgba(59, 130, 246, 0.45)');
@@ -701,6 +716,8 @@ const PanoTV = (function () {
                                 ? 'linear-gradient(135deg, #2d1010 0%, #0f172a 100%)'
                                 : (item.isTomorrow ? 'linear-gradient(135deg, #2b1804 0%, #0f172a 100%)' : 'linear-gradient(135deg, #0c2340 0%, #0f172a 100%)');
                             badgeText = item.sinavBadge || 'Sınav Programı';
+                        } else if (mebKarti) {
+                            badgeText = item.tarih ? `MEB · ${item.tarih}` : 'MEB';
                         } else if (item.oncelik === 'acil' || item.tip === 'acil' || renk === 'danger' || renk === 'acil' || renk === 'kirmizi') {
                             itemEmoji = '🚨';
                             themeColor = '#ef4444';
@@ -737,12 +754,15 @@ const PanoTV = (function () {
                         // Sınav kartları hazır HTML üretir; kullanıcı duyuruları escape edilip
                         // satır sonları <br>'a çevrilir.
                         const hamIcerik = item.icerik || item.metin || 'İçerik detayı bulunmuyor.';
-                        const itemIcerik = item.icerikHtml
+                        const itemIcerik = sinavKarti
                             ? hamIcerik
                             : escapeHtml(hamIcerik).replace(/\n/g, '<br>');
+                        const mebLinki = mebKarti
+                            ? `<a class="duyuru-meb-link" href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer">MEB sitesinde aç</a>`
+                            : '';
 
                         gridHtml += `
-                            <div class="duyuru-accordion-card active" onclick="toggleDuyuruAccordion(this)" style="background: ${bgGrad}; border: 1.5px solid ${borderColor}; border-left: 5px solid ${themeColor}; border-radius: 14px; padding: 12px 14px; cursor: pointer; transition: all 0.25s ease; box-shadow: 0 8px 20px rgba(0,0,0,0.3); display: flex; flex-direction: column; min-width: 0;">
+                            <div class="duyuru-accordion-card active" onclick="if (!event.target.closest('a')) toggleDuyuruAccordion(this)" style="background: ${bgGrad}; border: 1.5px solid ${borderColor}; border-left: 5px solid ${themeColor}; border-radius: 14px; padding: 12px 14px; cursor: pointer; transition: all 0.25s ease; box-shadow: 0 8px 20px rgba(0,0,0,0.3); display: flex; flex-direction: column; min-width: 0;">
                                 <div class="duyuru-acc-header" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                                     <div style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;">
                                         <div style="background: ${themeColor}22; color: ${themeColor}; border: 1px solid ${themeColor}50; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0; box-shadow: 0 2px 8px ${themeColor}30;">
@@ -752,7 +772,7 @@ const PanoTV = (function () {
                                             <span style="font-weight: 900; font-size: 1.22rem; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: 'Outfit', sans-serif; letter-spacing: 0.3px;">${itemBaslik}</span>
                                             <div>
                                                 <span style="font-size: 0.82rem; font-weight: 800; color: ${themeColor}; background: ${themeColor}22; border: 1px solid ${themeColor}45; padding: 2px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
-                                                    ${itemEmoji} ${badgeText}
+                                                    ${itemEmoji} ${escapeHtml(badgeText)}
                                                 </span>
                                             </div>
                                         </div>
@@ -764,6 +784,7 @@ const PanoTV = (function () {
                                 <div class="duyuru-acc-body" style="margin-top: 10px; padding-top: 10px; border-top: 1.5px dashed ${themeColor}40; font-size: 1.16rem; color: #f8fafc; line-height: 1.45; flex: 1; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: calc(1.16rem * 1.45 * 4 + 4px);">
                                     ${itemIcerik}
                                 </div>
+                                ${mebLinki}
                             </div>
                         `;
                     });
@@ -856,7 +877,7 @@ const PanoTV = (function () {
                 if (url.trim() !== '') haberSlaytlari.push({ tip: 'foto', gorsel: url });
             });
         } else {
-            haberSlaytlari = [...(panoData.duyurular || [])];
+            haberSlaytlari = aktifDuyurular();
         }
 
         allSlides = [...aktifVideolar, ...haberSlaytlari];
@@ -1857,6 +1878,7 @@ const PanoTV = (function () {
         // Admin paneli başka sekmede kaydettiğinde yalnızca açık pano kopyasını yenile.
         window.addEventListener('storage', (event) => {
             if (event.key === 'seyir_public_data') fetchData();
+            if (event.key === SeyirMebDuyurular.STORAGE_KEY && mebDuyuruKaynagi()) renderDuyuruGrid();
         });
 
         // Veriyi periyodik yenileme (varsayılan 10 dakika)
@@ -1890,7 +1912,10 @@ const PanoTV = (function () {
             }
         };
         window.addEventListener('offline', () => _updateOfflinePill(false));
-        window.addEventListener('online', () => _updateOfflinePill(true));
+        window.addEventListener('online', () => {
+            _updateOfflinePill(true);
+            mebDuyurulariniYenile();
+        });
         if (!navigator.onLine) _updateOfflinePill(false);
 
         // ─── Ekran Koruyucu Motoru ───

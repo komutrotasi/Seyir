@@ -24,6 +24,7 @@
         "tickerBaslik": "DUYURULAR",
         "tickerHiz": "normal",
         "tickerAyrac": "•",
+        "mebDuyurularAktif": false,
         "screensaver": {
             "aktif": true,
             "mesaiBaslangic": "07:30",

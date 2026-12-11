@@ -12,7 +12,7 @@
         daktiloYazilari: [true], fotograflar: [true], kayanYazi: [true],
         konum: fields('sehir ilce enlem boylam'), gizlilik: privacy,
         ayarlar: {
-            ...fields('karuselSuresi temaOtomatik daktiloHiz daktiloBekleme tickerDurum tickerBaslik tickerHiz tickerAyrac'),
+            ...fields('karuselSuresi temaOtomatik daktiloHiz daktiloBekleme tickerDurum tickerBaslik tickerHiz tickerAyrac mebDuyurularAktif'),
             screensaver: fields('aktif mesaiBitis mesaiBaslangic boslukDakika haftasonuUyku')
         },
         duyurular: [fields('id baslik icerik tarih renk oncelik tip aktif')],
@@ -70,6 +70,7 @@
                         "tickerBaslik": "DUYURULAR",
                         "tickerHiz": "normal",
                         "tickerAyrac": "•",
+                        "mebDuyurularAktif": false,
                         "screensaver": {
                                     "aktif": true,
                                     "mesaiBaslangic": "07:30",
@@ -133,7 +134,7 @@
     const stringArrays = new Set('daktiloYazilari fotograflar kayanYazi tumOgretmenler ogretmenler ogretmenBranslar ogretmenKulupleri nobetciOgretmenler dersHavuzuLise dersHavuzuOrtaokul sinifListesi bransListesi nobetAlanlari'.split(' '));
     const recordArrays = new Set('duyurular sinavlar mebHaberler karuselVideolar dersProgrami dersProgramiLise dersProgramiOrtaokul yedekGecmisi'.split(' '));
     const maps = new Set('ayarlar konum gizlilik dersProgramiDetay sinifDersleri sinifDersOgretmen sinifRehberlik nobetciGunluk nobetciTarihli tamamlamaAtamalari veriYonetimi otomatikYedek zilYonetimi'.split(' '));
-    const boolKeys = new Set('aktif temaOtomatik tickerDurum haftasonuUyku nobetciGoster rehberOgretmenGoster dersOgretmeniGoster haftasonuSessiz sesliAnons gorselBildirim nobetciVurgu neonEfekt otomatikGec sesli altyaziKapat dongu torenModu'.split(' '));
+    const boolKeys = new Set('aktif temaOtomatik tickerDurum mebDuyurularAktif haftasonuUyku nobetciGoster rehberOgretmenGoster dersOgretmeniGoster haftasonuSessiz sesliAnons gorselBildirim nobetciVurgu neonEfekt otomatikGec sesli altyaziKapat dongu torenModu'.split(' '));
     const numberKeys = new Set('karuselSuresi daktiloHiz daktiloBekleme boslukDakika saklamaSuresiGun sesSeviyesi calmaSuresi sure dosyaBoyut size'.split(' '));
     const MAX_MEDIA = 128 * 1024 * 1024;
     const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;

@@ -47,6 +47,7 @@ Admin panelinin (`admin.html`) tam yönetim verisi bundan ayrıdır:
 |---|---|---|
 | `karuselSuresi` | `number` | Karusel slayt geçiş süresi (**milisaniye**). Varsayılan `5000`. |
 | `temaOtomatik` | `boolean` | `true` ise pano saate göre açık/koyu temaya kendi geçer. |
+| `mebDuyurularAktif` | `boolean` | Varsayılan `false`. `true` ise pano, okulun resmî MEB ana sayfasındaki duyuruları saatlik kontrol eder. |
 | `daktiloHiz` | `number` | Daktilo karakter yazım hızı (**milisaniye**). Varsayılan `90`. |
 | `daktiloBekleme` | `number` | Daktilo mesaj ekranda bekleme süresi (**milisaniye**). Varsayılan `2200`. |
 | `screensaver` | `object` | Ekran koruyucu ve kiosk güç tasarrufu modu ayarları (`aktif`, `mesaiBitis`, `mesaiBaslangic`, `boslukDakika`, `haftasonuUyku`). |
@@ -72,6 +73,12 @@ Admin panelinin (`admin.html`) tam yönetim verisi bundan ayrıdır:
 | `tarih` | `string` | `GG.AA.YYYY` biçiminde. Panoda bu alana göre **yeniden eskiye** sıralanır. |
 | `gorsel` | `string` | Opsiyonel görsel yolu. Boş bırakılabilir. |
 | `renk` | `string` | Tema rengi: `primary` \| `info` \| `warning` \| `danger`. |
+
+Otomatik duyurular, başlık, kısa metin, tarih ve okulun detay bağlantısıyla
+`seyir_meb_duyurular_v1` adlı yerel pano önbelleğinde saklanır. Okul adresi
+değiştiğinde önceki okulun duyuruları görünmez. Ağ veya ayrıştırma hatasında
+aynı okulun son başarılı verisi kullanılır. Tam yedek ve açık yapılandırma
+JSON'u otomatik duyuru önbelleğini içermez.
 
 ---
 

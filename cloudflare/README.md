@@ -45,7 +45,9 @@ dışındadır. Kaynak ağacının tamamı web köküne yüklenmez.
 - `/fetch-haberler.php`: aynı kökenden POST, URL kodlu form, en fazla
   8 KiB istek ve 3 MiB kaynak yanıtı. Yeni MEB haber şeridi ve manşet
   yapıları dahil sekiz HTML örneğinde PHP sonuç eşliği test edilir.
-  Tanınmayan içerik 422 döner.
+  Yeni temanın duyuru şeridi aynı yanıtta `duyurular` alanına eklenir.
+  Tanınmayan şerit `null`, doğrulanmış boş şerit `[]` döner.
+  Haber ve duyuru yapısının ikisi de tanınmazsa yanıt 422 olur.
 - `/fetch-gorsel.php`: aynı köken Referer ve GET; en fazla 8 MiB JPEG,
   PNG, GIF veya WebP. SVG/HTML iletilmez. Görsel yalnız tarayıcıda
   önbelleklenir; Worker görsel dosyası oluşturmaz.

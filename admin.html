@@ -331,13 +331,17 @@
                                         style="flex: 1; min-width: 250px;" placeholder="https://okuladi.meb.k12.tr/">
                                     <button type="button" id="btn-fetch-meb-news" class="btn-action-blue"
                                         style="padding: 10px 18px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; border-radius: 10px; white-space: nowrap; cursor: pointer; background: linear-gradient(135deg, #2563eb, #3b82f6); color: white; border: none; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);">
-                                        <i class="fa-solid fa-arrows-rotate" id="icon-fetch-meb"></i> Haberleri Şimdi
-                                        Yenile
+                                        <i class="fa-solid fa-arrows-rotate" id="icon-fetch-meb"></i> MEB İçeriğini Yenile
                                     </button>
                                 </div>
                                 <div id="meb-fetch-status"
                                     style="margin-top: 8px; font-size: 0.84rem; display: none; padding: 8px 12px; border-radius: 8px;">
                                 </div>
+                                <label style="display: flex; align-items: center; gap: 8px; margin-top: 8px;">
+                                    <input type="checkbox" id="inp-meb-duyurular-aktif" aria-describedby="meb-duyurular-yardim">
+                                    MEB duyurularını panoda otomatik göster
+                                </label>
+                                <small id="meb-duyurular-yardim" style="color: var(--text-muted);">Ayarı kaydedince pano açık kaldığı sürece okul sitesindeki duyurular saatlik kontrol edilir.</small>
                                 <small
                                     style="display: block; margin-top: 5px; color: var(--text-muted); font-size: 0.8rem;">
                                     <i class="fa-solid fa-circle-info"></i> Yalnızca resmî MEB okul adresleri kabul
@@ -5528,12 +5532,13 @@
     </div>
 
     <script src="js/sehir-koordinat.js?v=20260930_5f6f637b"></script>
-    <script src="js/data-policy.js?v=20261115_088b7ac1"></script>
+    <script src="js/data-policy.js?v=20261211_017ab4b0"></script>
+    <script src="js/meb-duyurular.js?v=20261211_906fed82"></script>
     <script src="js/audio-store.js?v=20261004_2a96b2ca"></script>
     <script src="js/backup.js?v=20261115_f5315ed0"></script>
     <script src="js/backup-handle-store.js?v=20261004_91354023"></script>
     <script src="js/local-auth.js?v=20261004_aa39bc11"></script>
-    <script src="js/admin.js?v=20261210_dea0b142"></script>
+    <script src="js/admin.js?v=20261211_eab6ead1"></script>
 </body>
 
 </html>

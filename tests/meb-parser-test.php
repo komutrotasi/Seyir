@@ -28,7 +28,13 @@ foreach ($senaryolar as $senaryo) {
             && array_column($sonuc['haberler'], 'gorsel') === array(
                 'https://ornek.meb.k12.tr/meb_iys_dosyalar/deneme.jpg', 'https://ornek.meb.k12.tr/ikinci.jpg', ''
             )
-            && array_column($sonuc['haberler'], 'tip') === array('slider', 'slider', 'metin');
+            && array_column($sonuc['haberler'], 'tip') === array('slider', 'slider', 'metin')
+            && $sonuc['duyurular'] === array(
+                array('baslik' => 'Toplantı & Bilgilendirme', 'icerik' => 'Toplantı salonda yapılacaktır.',
+                    'tarih' => '07.12.2026', 'link' => 'https://ornek.meb.k12.tr/icerikler/duyuru_201.html'),
+                array('baslik' => 'İkinci duyuru', 'icerik' => '', 'tarih' => '',
+                    'link' => 'https://ornek.meb.k12.tr/icerikler/%C5%9Fablon_202.html')
+            );
     }
     if (!$basarili) {
         $hata++;
@@ -36,6 +42,14 @@ foreach ($senaryolar as $senaryo) {
     } else {
         fwrite(STDOUT, 'BAŞARILI: ' . $senaryo[0] . PHP_EOL);
     }
+}
+
+$okul = 'https://ornek.meb.k12.tr';
+if (seyirMebHaberleriniAyristir('<div id="duyuruKutusu"></div>', $okul)['duyurular'] !== array()
+    || seyirMebHaberleriniAyristir('<div id="duyuruKutusu"><p>Belirsiz içerik</p></div>', $okul)['duyurular'] !== null
+    || seyirMebHaberleriniAyristir('<main>Eski tema</main>', $okul)['duyurular'] !== null) {
+    $hata++;
+    fwrite(STDERR, 'BAŞARISIZ: boş ve tanınmayan duyuru alanları' . PHP_EOL);
 }
 
 if ($hata > 0) exit(1);

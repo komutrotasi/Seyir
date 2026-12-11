@@ -36,6 +36,68 @@ function seyirYeniTemaMebUrl($deger, $kaynakBase) {
     return explode('#', $adres, 2)[0];
 }
 
+function seyirDuyuruAlani($icerik, $sinif) {
+    $desen = '~<([a-z][\w-]*)\b[^>]*\sclass\s*=\s*(["\'])(?:[^"\']*\s)?'
+        . preg_quote($sinif, '~') . '(?:\s[^"\']*)?\2[^>]*>(.*?)</\1\s*>~is';
+    if (!preg_match($desen, $icerik, $eslesme)) return '';
+    $metin = seyirTemizHaberBasligi($eslesme[3]);
+    preg_match('/^.{0,1000}/u', $metin, $kisaltma);
+    return $kisaltma[0] ?? '';
+}
+
+function seyirYeniTemaMebDuyurulari($html, $kaynakBase) {
+    $kutuDeseni = '~<div\b[^>]*\sid\s*=\s*(["\'])duyuruKutusu\1[^>]*>~is';
+    if (!preg_match($kutuDeseni, $html, $kutu, PREG_OFFSET_CAPTURE)) return null;
+    $devam = substr($html, $kutu[0][1] + strlen($kutu[0][0]));
+    $derinlik = 1;
+    $bitis = null;
+    preg_match_all('~</?div(?=[\s>])[^>]*>~i', $devam, $etiketler, PREG_OFFSET_CAPTURE);
+    foreach ($etiketler[0] as $etiket) {
+        $derinlik += $etiket[0][1] === '/' ? -1 : 1;
+        if ($derinlik === 0) {
+            $bitis = $etiket[1];
+            break;
+        }
+    }
+    if ($bitis === null) return null;
+    $icerik = substr($devam, 0, $bitis);
+    if (trim($icerik) === '') return array();
+
+    $aylar = array('ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran',
+        'temmuz', 'ağustos', 'eylül', 'ekim', 'kasım', 'aralık');
+    $okul = strtolower(parse_url($kaynakBase, PHP_URL_HOST) ?? '');
+    $duyurular = array();
+    preg_match_all('~<a\b([^>]*)>(.*?)</a\s*>~is', $icerik, $baglantilar, PREG_SET_ORDER);
+    foreach ($baglantilar as $baglanti) {
+        $siniflar = preg_split('/\s+/', seyirHtmlOzellikDegeri($baglanti[1], 'class'));
+        if (!in_array('duyuru-ogesi', $siniflar, true)) continue;
+
+        $adres = parse_url(seyirYeniTemaMebUrl(seyirHtmlOzellikDegeri($baglanti[1], 'href'), $kaynakBase));
+        $yol = $adres['path'] ?? '';
+        if (strtolower($adres['host'] ?? '') !== $okul || !preg_match('~^/icerikler/[^/]+_\d+\.html$~iD', $yol)) continue;
+        $yol = preg_replace_callback('/[^\x00-\x7f]+/', function ($parca) {
+            return rawurlencode($parca[0]);
+        }, $yol);
+        $link = 'https://' . $okul . $yol;
+        $baslik = seyirDuyuruAlani($baglanti[2], 'duyuru-baslik');
+        if ($baslik === '' || isset($duyurular[$link])) continue;
+
+        $gun = seyirDuyuruAlani($baglanti[2], 'gun');
+        $ayMetni = seyirDuyuruAlani($baglanti[2], 'ay');
+        $ay = array_search(strtolower(strtr($ayMetni, array('I' => 'ı', 'İ' => 'i', 'Ş' => 'ş',
+            'Ğ' => 'ğ', 'Ü' => 'ü', 'Ö' => 'ö', 'Ç' => 'ç'))), $aylar, true);
+        $yil = seyirDuyuruAlani($baglanti[2], 'yil');
+        $tarih = $ay !== false && preg_match('/^\d{1,2}$/D', $gun) && preg_match('/^[1-9]\d{3}$/D', $yil)
+            && checkdate($ay + 1, (int) $gun, (int) $yil)
+            ? sprintf('%02d.%02d.%s', $gun, $ay + 1, $yil) : '';
+
+        $duyurular[$link] = array('baslik' => $baslik, 'icerik' => seyirDuyuruAlani($baglanti[2], 'duyuru-metin'),
+            'tarih' => $tarih, 'link' => $link);
+        if (count($duyurular) >= 12) break;
+    }
+    return $duyurular ? array_values($duyurular) : null;
+}
+
 function seyirYeniTemaMebHaberleri($html, $kaynakBase) {
     $kartlar = array();
     $mansetler = array();
@@ -207,6 +269,7 @@ function seyirMebHaberleriniAyristir($html, $kaynakBase) {
         }
     }
 
-    return array('haberler' => $haberler, 'ayristirici' => $ayristirici);
+    return array('haberler' => $haberler, 'ayristirici' => $ayristirici,
+        'duyurular' => seyirYeniTemaMebDuyurulari($html, $kaynakBase));
 }
 

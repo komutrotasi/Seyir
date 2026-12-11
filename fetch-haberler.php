@@ -330,6 +330,7 @@ if (function_exists('mb_detect_encoding') && function_exists('mb_convert_encodin
 
 $ayristirma = seyirMebHaberleriniAyristir($html, $kaynakBase);
 $haberler = $ayristirma['haberler'];
+$duyurular = $ayristirma['duyurular'];
 $ayristirici = $ayristirma['ayristirici'];
 
 // Uzak görselleri doğrudan tarayıcıya bırakmak bazı MEB sunucularında kırık
@@ -341,7 +342,7 @@ foreach ($haberler as &$haber) {
 unset($haber);
 
 // Parser MEB şablonunu tanıyamazsa tarayıcıdaki mevcut okul haberleri korunur.
-if (count($haberler) === 0) {
+if (count($haberler) === 0 && $duyurular === null) {
     jsonHataYaniti(
         'Kaynak sayfada desteklenen yapıda haber bulunamadı; bu cihazdaki mevcut haberler korundu.',
         422,
@@ -355,6 +356,7 @@ $veri = array(
     'guncelleme' => date('Y-m-d H:i:s'),
     'kaynak'     => $kaynakUrl,
     'haberler'   => $haberler,
+    'duyurular'  => $duyurular,
     'istatistik' => array(
         'toplam'        => count($haberler),
         'gorselli'      => count(array_filter($haberler, function($h) { return !empty($h['gorsel']); })),

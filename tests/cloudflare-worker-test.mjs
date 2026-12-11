@@ -101,6 +101,16 @@ assert.equal(yeniVeri.istatistik.toplam, 3);
 assert.equal(yeniVeri.istatistik.gorselli, 2);
 assert.equal(yeniVeri.haberler[0].gorsel, 'fetch-gorsel.php?url=' + encodeURIComponent(kok + '/meb_iys_dosyalar/deneme.jpg'));
 assert.equal(yeniVeri.haberler[2].tip, 'metin');
+assert.deepEqual(yeniVeri.duyurular, [
+    { baslik: 'Toplantı & Bilgilendirme', icerik: 'Toplantı salonda yapılacaktır.', tarih: '07.12.2026', link: kok + '/icerikler/duyuru_201.html' },
+    { baslik: 'İkinci duyuru', icerik: '', tarih: '', link: kok + '/icerikler/%C5%9Fablon_202.html' }
+]);
+assert.equal(veri.duyurular, null);
+const bosDuyuru = await yanitKontrol('Haber bulunmasa da doğrulanmış boş duyuru listesi döner', 200, istek(), ortam,
+    sahteAg({ cevap: () => new Response('<div id="duyuruKutusu"></div>') }));
+assert.deepEqual((await bosDuyuru.cevap.json()).duyurular, []);
+await yanitKontrol('Tanınmayan duyuru kutusu boş listeye dönüşmez', 422, istek(), ortam,
+    sahteAg({ cevap: () => new Response('<div id="duyuruKutusu"><p>Belirsiz içerik</p></div>') }));
 const gorselIstek = () => new Request('https://seyir.test/fetch-gorsel.php?url=' + encodeURIComponent(kok + '/x.png'),
     { headers: { Referer: 'https://seyir.test/', 'Sec-Fetch-Site': 'same-origin' } });
 await yanitKontrol('Görsel kaynağı zorunlu', 403, new Request('https://seyir.test/fetch-gorsel.php'));

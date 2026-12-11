@@ -1110,6 +1110,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const elSlogan = document.getElementById('inp-slogan');
         if (elSlogan) elSlogan.value = appData.slogan || "";
         document.getElementById('inp-webUrl').value = appData.okulWebSiteUrl || "";
+        document.getElementById('inp-meb-duyurular-aktif').checked = appData.ayarlar?.mebDuyurularAktif === true;
         const konum = Object.assign({ sehir: "", ilce: "", enlem: null, boylam: null }, appData.konum || {});
         // Eğer enlem/boylam boşsa ancak şehir veya ilçe varsa SeyirKonum ile koordinatları otomatik çöz
         if ((konum.enlem === null || konum.boylam === null || konum.enlem === '' || konum.boylam === '') && konum.sehir && typeof SeyirKonum !== 'undefined') {
@@ -4265,6 +4266,7 @@ document.addEventListener('DOMContentLoaded', () => {
         formGizlilikAyarlariniOku();
 
         if (!appData.ayarlar) appData.ayarlar = {};
+        appData.ayarlar.mebDuyurularAktif = document.getElementById('inp-meb-duyurular-aktif').checked;
         appData.ayarlar.karuselSuresi = parseInt(document.getElementById('inp-karuselSuresi').value, 10) || 5000;
         appData.ayarlar.temaOtomatik = document.getElementById('inp-temaOtomatik').value === 'true';
 
@@ -5237,19 +5239,24 @@ document.addEventListener('DOMContentLoaded', () => {
                 // appData mebHaberler güncelle
                 if (data.haberler && Array.isArray(data.haberler)) {
                     appData.okulWebSiteUrl = url;
-                    appData.mebHaberler = data.haberler;
+                    if (data.haberler.length) appData.mebHaberler = data.haberler;
                     saveData();
                     try {
                         localStorage.setItem(SEYIR_NEWS_REFRESH_KEY, JSON.stringify({ url, zaman: Date.now() }));
                     } catch (_) { /* Haber kaydı başarılıysa sayaç kotası sonucu geçersiz kılmaz. */ }
                 }
+                const duyurularAktif = appData.ayarlar?.mebDuyurularAktif === true;
+                const anaSayfa = SeyirMebDuyurular.kaynakAdresi(url);
+                const duyurularKaydedildi = duyurularAktif && url === anaSayfa
+                    && SeyirMebDuyurular.kaydet(anaSayfa, data.duyurular);
+                const durumMetni = duyurularKaydedildi ? ` ${SeyirMebDuyurular.oku(anaSayfa).length} MEB duyurusu güncellendi.` : '';
 
                 if (statusEl) {
                     statusEl.style.background = 'rgba(16, 185, 129, 0.15)';
                     statusEl.style.color = '#059669';
-                    statusEl.innerHTML = `<strong>✅ Başarılı:</strong> ${haberSayisi} adet haber bu bilgisayara kaydedildi (${gorselliSayisi} görselli).`;
+                    statusEl.innerHTML = `<strong>✅ Başarılı:</strong> ${haberSayisi} adet haber çekildi (${gorselliSayisi} görselli).${durumMetni}`;
                 }
-                BhUI.toast(`${haberSayisi} adet MEB haberi başarıyla çekildi.`, 'success');
+                BhUI.toast(`${haberSayisi} adet MEB haberi çekildi.${durumMetni}`, 'success');
             } else {
                 const hataMesaji = (data && data.mesaj) ? data.mesaj : 'Haberler çekilemedi.';
                 if (statusEl) {

@@ -107,6 +107,60 @@ function mutlak(deger, kok) {
     if (!deger.trim()) return '';
     try { return guvenliMebUrl(new URL(cozumle(deger).replace(/^http:/i, 'https:'), kok + '/').href).href; } catch { return ''; }
 }
+function duyuruAlani(icerik, sinif) {
+    const desen = new RegExp('<([a-z][\\w-]*)\\b[^>]*\\sclass\\s*=\\s*(["\'])(?:[^"\']*\\s)?'
+        + sinif + '(?:\\s[^"\']*)?\\2[^>]*>(.*?)</\\1\\s*>', 'is');
+    return baslikTemizle(icerik.match(desen)?.[3] || '');
+}
+
+function yeniTemaDuyurulari(html, kok) {
+    const kutu = /<div\b[^>]*\sid\s*=\s*(["'])duyuruKutusu\1[^>]*>/is.exec(html);
+    if (!kutu) return null;
+    const baslangic = kutu.index + kutu[0].length;
+    const devam = html.slice(baslangic);
+    let derinlik = 1;
+    let bitis = -1;
+    for (const etiket of devam.matchAll(/<\/?div(?=[\s>])[^>]*>/gi)) {
+        derinlik += etiket[0][1] === '/' ? -1 : 1;
+        if (derinlik === 0) {
+            bitis = etiket.index;
+            break;
+        }
+    }
+    if (bitis === -1) return null;
+    const icerik = devam.slice(0, bitis);
+    if (!icerik.trim()) return [];
+
+    const aylar = ['ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran',
+        'temmuz', 'ağustos', 'eylül', 'ekim', 'kasım', 'aralık'];
+    const okul = new URL(kok).origin;
+    const duyurular = new Map();
+    for (const [, nitelikler, kart] of icerik.matchAll(/<a\b([^>]*)>(.*?)<\/a\s*>/gis)) {
+        if (!ozellik(nitelikler, 'class').split(/\s+/).includes('duyuru-ogesi')) continue;
+
+        const href = mutlak(ozellik(nitelikler, 'href'), kok);
+        if (!href) continue;
+        const adres = new URL(href);
+        if (adres.origin !== okul || !/^\/icerikler\/[^/]+_\d+\.html$/i.test(adres.pathname)) continue;
+        const link = okul + adres.pathname;
+        const baslik = duyuruAlani(kart, 'duyuru-baslik');
+        if (!baslik || duyurular.has(link)) continue;
+
+        const gun = duyuruAlani(kart, 'gun');
+        const ay = aylar.indexOf(duyuruAlani(kart, 'ay').toLocaleLowerCase('tr-TR')) + 1;
+        const yil = duyuruAlani(kart, 'yil');
+        const iso = `${yil}-${String(ay).padStart(2, '0')}-${gun.padStart(2, '0')}`;
+        const date = new Date(iso + 'T00:00:00Z');
+        const tarih = ay && /^\d{1,2}$/.test(gun) && /^[1-9]\d{3}$/.test(yil)
+            && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso
+            ? iso.split('-').reverse().join('.') : '';
+
+        duyurular.set(link, { baslik, icerik: duyuruAlani(kart, 'duyuru-metin'), tarih, link });
+        if (duyurular.size >= 12) break;
+    }
+    return duyurular.size ? [...duyurular.values()] : null;
+}
+
 function yeniTemaHaberleri(html, kok) {
     const kartlar = new Map(), mansetler = new Map();
     for (const [, nitelikler, icerik] of html.matchAll(/<a\b([^>]*)>(.*?)<\/a\s*>/gis)) {
@@ -186,7 +240,7 @@ export function haberleriAyristir(html, kok) {
     }
     const blok = html.match(/<div[^>]+id="haber_blok"[^>]*>(.*?)<div\s+class="row">/is)?.[1] || '';
     for (const m of blok.matchAll(/<p[^>]*><a\s+href="([^"]+)"[^>]*>(.*?)<\/a><\/p>/gis)) ekle('metin', m[2], '', m[1]);
-    return { haberler, ayristirici };
+    return { haberler, ayristirici, duyurular: yeniTemaDuyurulari(html, kok) };
 }
 export function gorselTuru(b) {
     if (b.length >= 24 && [137,80,78,71,13,10,26,10].every((n,i) => b[i] === n) && b[12] === 73 && b[13] === 72 && b[14] === 68 && b[15] === 82) return 'image/png';
@@ -229,9 +283,9 @@ export async function istekIsle(istek, ortam, getir = fetch) {
             let html;
             try { html = new TextDecoder('utf-8', { fatal: true }).decode(ham); } catch { html = new TextDecoder('iso-8859-9').decode(ham); }
             const sonuc = haberleriAyristir(html, kaynak.origin);
-            if (!sonuc.haberler.length) hata('Kaynak sayfada desteklenen yapıda haber bulunamadı; bu cihazdaki mevcut haberler korundu.', 422);
+            if (!sonuc.haberler.length && sonuc.duyurular === null) hata('Kaynak sayfada desteklenen yapıda haber bulunamadı; bu cihazdaki mevcut haberler korundu.', 422);
             for (const haber of sonuc.haberler) if (haber.gorsel) haber.gorsel = 'fetch-gorsel.php?url=' + encodeURIComponent(haber.gorsel);
-            cevap = json({ durum: 'basarili', guncelleme: new Date().toISOString(), kaynak: kaynak.href, haberler: sonuc.haberler,
+            cevap = json({ durum: 'basarili', guncelleme: new Date().toISOString(), kaynak: kaynak.href, haberler: sonuc.haberler, duyurular: sonuc.duyurular,
                 istatistik: { toplam: sonuc.haberler.length, gorselli: sonuc.haberler.filter(h => h.gorsel).length, base64_embed: 0, metin_only: sonuc.haberler.filter(h => h.tip === 'metin').length, ayristirici: sonuc.ayristirici } });
         } else if (yol === '/fetch-gorsel.php') {
             if (istek.method !== 'GET') return baslikEkle(new Response(null, { status: 405, headers: { Allow: 'GET' } }));

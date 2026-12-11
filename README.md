@@ -27,6 +27,7 @@
 * **Vakit Bilgisi:** AlAdhan API ile anlık namaz ve ezan vakitleri gösterimi.
 * **Dini İçerik ve Metinler:** Yerel ayet/hadis/dua havuzu ve yönetilebilir kayan yazılar. Bağımsız günlük tarih/söz servisi bulunmaz.
 * **MEB & Kurum Haberleri:** Farklı MEB temalarını okuyabilen haber köprüsü (`fetch-haberler.php`) ve yazmasız görsel aracısı (`fetch-gorsel.php`).
+* **Otomatik MEB duyuruları:** Yönetimde okulun MEB adresini girip **MEB duyurularını panoda otomatik göster** seçeneğini işaretleyin ve ayarları kaydedin. Açık pano, desteklenen MEB temasının duyurularını saatlik kontrol eder. Manuel pano duyuruları da gösterilir.
 
 ### 4. 🖥️ Akıllı Tahta & TV 16:9 Uyumluluğu
 * **Akıllı Ölçekleme (`#pano-scale-wrapper`):** 1080p, 4K veya farklı ekran çözünürlüklerinde bozulmadan otomatik tam ekran uyumu.
@@ -72,7 +73,7 @@ klasörünü kopyalamak yerine `node tools/dagitim-hazirla.js /tmp/seyir-yayin` 
 bir izin listeli paket oluşturun; Cloudflare için `cloudflare/README.md` adımlarını izleyin.
 
 Bu yöntem başlangıç panosunu ve yerel yönetim özelliklerini gösterir; PHP çalışmadığı için
-“Haberleri Şimdi Yenile” kullanılamaz. Haber yenilemesini sınamak için aşağıdaki PHP
+“MEB İçeriğini Yenile” kullanılamaz. MEB yenilemesini sınamak için aşağıdaki PHP
 yöntemini veya canlı alan adını kullanın.
 
 ### Yöntem B: PHP / cPanel / Sunucu Kurulumu

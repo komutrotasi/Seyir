@@ -33,7 +33,7 @@ with tempfile.TemporaryFile() as log:
    try: urllib.request.urlopen(base+route);raise AssertionError('Geçersiz aracı isteği kabul edildi: '+route)
    except urllib.error.HTTPError as e: assert e.code in [400,403,405],(route,e.code)
   env={**os.environ,'SEYIR_TEST_URL':base}
-  for file,args in [('browser-regression.py',['3']),('pano-runtime-test.py',[]),('offline-freshness-test.py',[]),('storage-backup-test.py',[]),('auto-backup-test.py',[]),('teacher-removal-test.py',[]),('session-test.py',[]),('resource-lifecycle-test.py',[]),('api-freshness-test.py',[]),('remediation-2026-10-04-test.py',[]),('news-persistence-test.py',[])]:
+  for file,args in [('browser-regression.py',['3']),('pano-runtime-test.py',[]),('offline-freshness-test.py',[]),('storage-backup-test.py',[]),('auto-backup-test.py',[]),('teacher-removal-test.py',[]),('session-test.py',[]),('resource-lifecycle-test.py',[]),('api-freshness-test.py',[]),('remediation-2026-10-04-test.py',[]),('news-persistence-test.py',[]),('meb-duyurular-test.py',[])]:
    print('Tarayıcı:',file,flush=True);subprocess.run([sys.executable,'tests/'+file,*args],env=env,check=True)
  finally:
   server.terminate();server.wait(timeout=5)
