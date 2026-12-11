@@ -42,8 +42,8 @@ dışındadır. Kaynak ağacının tamamı web köküne yüklenmez.
 
 ## Haber ve görsel servisleri
 
-- `/fetch-haberler.php`: aynı kökenden POST, URL kodlu form, en fazla
-  8 KiB istek ve 3 MiB kaynak yanıtı. Yeni MEB haber şeridi ve manşet
+- `/fetch-haberler.php`: aynı şema, alan adı ve porttan POST, URL kodlu
+  form, en fazla 8 KiB istek ve 3 MiB HTML kaynak yanıtı. Yeni MEB haber şeridi ve manşet
   yapıları dahil sekiz HTML örneğinde PHP sonuç eşliği test edilir.
   Yeni temanın duyuru şeridi aynı yanıtta `duyurular` alanına eklenir.
   Tanınmayan şerit `null`, doğrulanmış boş şerit `[]` döner.
@@ -59,8 +59,9 @@ Kaynak adresi yalnız HTTPS `meb.k12.tr`/`meb.gov.tr` ve alt alanları
 olabilir. Kimlik bilgili adresler, standart dışı portlar, özel/rezerve
 DNS hedefleri ve uzak yönlendirmeler reddedilir. Bağlantı ve gövde okuma
 süresi sınırlandırılır; çağıranın cookie/Authorization bilgileri MEB'e
-aktarılmaz. Workers fetch, PHP cURL'ün IP sabitleme ayarını birebir
-sunmaz; uyarlama bağlantı öncesi A/AAAA doğrulaması kullanır.
+aktarılmaz. PHP cURL doğrulanan IP'ye bağlanır. Worker A/AAAA kayıtlarını
+denetler ve ağ çağrıları için Cloudflare'ın genel internet yönlendirme
+ayarını kullanır. [Workers uyumluluk ayarı](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#global-fetch-strictly-public)
 
 İstek sınırları Cloudflare'ın yerleşik Rate Limiting bağlarıyla uygulanır:
 haber için 12/dakika, görsel için 180/dakika. Anahtar IP'nin SHA-256

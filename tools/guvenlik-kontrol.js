@@ -21,6 +21,7 @@ const swJs = oku('sw.js');
 const htaccess = oku('.htaccess');
 const fetchPhp = oku('fetch-haberler.php');
 const fetchGorselPhp = oku('fetch-gorsel.php');
+const mebRequestPhp = oku('lib/meb-request.php');
 const rateLimitPhp = oku('lib/rate-limit.php');
 const xlsxYolu = path.join(KOK, 'js/vendor/xlsx.full.min.js');
 const veri = JSON.parse(oku('data/data.json'));
@@ -79,10 +80,10 @@ if (!fetchPhp.includes("REQUEST_METHOD") || !fetchPhp.includes("'POST'")) {
 if (/CURLOPT_FOLLOWLOCATION\s*=>\s*true|file_get_contents\s*\(\s*\$url/.test(fetchPhp)) {
     sorunlar.push('fetch-haberler.php: doğrulanmamış yönlendirme veya güvensiz URL akışı etkin');
 }
-if (!fetchPhp.includes('CURLOPT_RESOLVE') || !fetchPhp.includes('3 * 1024 * 1024')) {
+if (!mebRequestPhp.includes('CURLOPT_RESOLVE') || !fetchPhp.includes('3 * 1024 * 1024')) {
     sorunlar.push('fetch-haberler.php: DNS/IP sabitlemesi veya 3 MB yanıt sınırı eksik');
 }
-if (!fetchPhp.includes('HTTP_ORIGIN') || !fetchPhp.includes('HTTP_SEC_FETCH_SITE')) {
+if (!fetchPhp.includes('HTTP_ORIGIN') || !mebRequestPhp.includes('HTTP_SEC_FETCH_SITE')) {
     sorunlar.push('fetch-haberler.php: aynı kaynak/fetch metadata doğrulaması eksik');
 }
 if (!fetchPhp.includes('seyirHaberHizSiniri') || !fetchPhp.includes('429')) {
@@ -97,7 +98,7 @@ if (/file_put_contents|CIKTI_DOSYA|GORSEL_DIZIN/.test(fetchPhp)) {
 if (!fetchPhp.includes('fetch-gorsel.php?url=') || /file_put_contents/.test(fetchGorselPhp)) {
     sorunlar.push('Haber görselleri için yazmasız, aynı kaynaklı MEB aracısı eksik');
 }
-if (/file_get_contents\s*\(\s*\$url/.test(fetchGorselPhp) || !fetchGorselPhp.includes('CURLOPT_RESOLVE')) {
+if (/file_get_contents\s*\(\s*\$url/.test(fetchGorselPhp) || !fetchGorselPhp.includes('seyirMebKaynakOku')) {
     sorunlar.push('fetch-gorsel.php: DNS/IP sabitlemesiz uzak görsel akışı bulundu');
 }
 if (!fetchGorselPhp.includes('seyirGorselHizSiniri') || !fetchGorselPhp.includes('HTTP_REFERER')) {

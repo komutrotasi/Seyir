@@ -19,21 +19,24 @@ export function guvenliMebUrl(deger, tamamla = false) {
     let adres;
     try { adres = new URL(deger); } catch { hata('Geçersiz kaynak adresi.', 400); }
     const alan = adres.hostname.toLowerCase();
-    if (adres.protocol !== 'https:' || adres.username || adres.password || adres.port ||
-        !['meb.k12.tr', 'meb.gov.tr'].some(kok => alan === kok || alan.endsWith('.' + kok))) {
+    if (adres.protocol !== 'https:' || /^https?:\/\/[^/?#]*@/i.test(deger) || adres.port ||
+        !/^(?:[a-z0-9-]+\.)*meb\.(?:k12|gov)\.tr$/.test(alan)) {
         hata('Yalnızca resmî HTTPS MEB adreslerine izin verilir.', 400);
     }
     adres.hash = '';
     return adres;
 }
 export function acikIpMi(ip) {
+    if (typeof ip !== 'string') return false;
     if (ip.includes(':')) {
-        // Yalnız küresel IPv6; geçiş, belge ve özel ağ aralıkları reddedilir.
-        return /^[23][0-9a-f]{0,3}:/i.test(ip) && !/^(?:2001:(?:0*:|0?db8:|[01][0-9a-f]{0,2}:)|2002:|3fff:)/i.test(ip);
+        if (!/^[a-f0-9:]+$/i.test(ip)) return false;
+        let adres;
+        try { adres = new URL('https://[' + ip + ']').hostname.slice(1, -1); } catch { return false; }
+        return /^[23][0-9a-f]{3}:/i.test(adres) && !/^(?:2001:(?:0*:|db8:|[01][0-9a-f]{0,2}:)|2002:|3fff:)/i.test(adres);
     }
     if (!/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return false;
     const p = ip.split('.').map(Number);
-    if (p.some(n => n > 255)) return false;
+    if (p.join('.') !== ip || p.some(n => n > 255)) return false;
     const [a, b, c] = p;
     return !(a === 0 || a === 10 || a === 127 || a >= 224 ||
         (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
@@ -79,7 +82,7 @@ async function dnsDogrula(adres, getir, sinyal) {
     }
     if (!adet) hata('Kaynak sunucu çözümlenemedi.', 502);
 }
-async function kaynakOku(adres, sinir, kabul, getir) {
+async function kaynakOku(adres, sinir, kabul, getir, html = false) {
     const denetleyici = new AbortController();
     const zamanlayici = setTimeout(() => denetleyici.abort(), 25000);
     try {
@@ -87,6 +90,11 @@ async function kaynakOku(adres, sinir, kabul, getir) {
         const cevap = await getir(adres.href, { method: 'GET', redirect: 'manual', signal: denetleyici.signal,
             headers: { 'User-Agent': 'Seyir-Dijital-Pano/1.0', Accept: kabul, 'Accept-Language': 'tr-TR,tr;q=0.9', Referer: adres.origin + '/' } });
         if (!cevap.ok) { await cevap.body?.cancel(); hata('MEB kaynağı alınamadı; yönlendirmeler takip edilmez.', 502); }
+        if (Number(cevap.headers.get('content-length')) <= sinir && html
+            && !/^(?:text\/html|application\/xhtml\+xml)(?:;|$)/i.test(cevap.headers.get('content-type') || '')) {
+            await cevap.body?.cancel();
+            hata('Kaynak HTML içerik türünde olmalıdır.', 415);
+        }
         return await sinirliOku(cevap, sinir, denetleyici.signal);
     } catch (sorun) {
         if (denetleyici.signal.aborted) hata('Kaynak yanıt süresi aşıldı.', 504);
@@ -279,7 +287,7 @@ export async function istekIsle(istek, ortam, getir = fetch) {
             let govde;
             try { govde = await sinirliOku(istek, 8192, denetleyici.signal); } finally { clearTimeout(zamanlayici); }
             const kaynak = guvenliMebUrl((new URLSearchParams(new TextDecoder().decode(govde)).get('url') || '').trim(), true);
-            const ham = await kaynakOku(kaynak, 3 * 1024 * 1024, 'text/html,application/xhtml+xml', getir);
+            const ham = await kaynakOku(kaynak, 3 * 1024 * 1024, 'text/html,application/xhtml+xml', getir, true);
             let html;
             try { html = new TextDecoder('utf-8', { fatal: true }).decode(ham); } catch { html = new TextDecoder('iso-8859-9').decode(ham); }
             const sonuc = haberleriAyristir(html, kaynak.origin);

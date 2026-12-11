@@ -32,10 +32,7 @@ jobs:
           python -m pip install -r requirements-dev.txt
           google-chrome --version
       - name: Worker ve tarayıcı testleri
-        run: |
-          node --check cloudflare/worker.mjs
-          node tests/cloudflare-worker-test.mjs
-          python tools/test-runner.py
+        run: python tools/test-runner.py
 
   deploy:
     name: Cloudflare canlı yayın

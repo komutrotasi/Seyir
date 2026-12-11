@@ -7,6 +7,11 @@ import worker, { guvenliMebUrl, acikIpMi, haberleriAyristir, istekIsle } from '.
 let adet = 0;
 function kontrol(ad, islev) { islev(); adet++; console.log('BAŞARILI: ' + ad); }
 const kok = 'https://ornek.meb.k12.tr';
+function phpDegeri(kod, ...degerler) {
+    const dosya = fileURLToPath(new URL('../lib/meb-request.php', import.meta.url));
+    return JSON.parse(execFileSync('php', ['-r', 'require $argv[1]; echo json_encode(' + kod + ');',
+        dosya, ...degerler], { encoding: 'utf8' }));
+}
 for (const ad of ['tema4-haberbant', 'tema5-pgwslider', 'tema-main-carousel', 'tema6-kutlugun', 'tema-main-slider', 'tema-okul-haberler',
     'tema-yeni-haber-seridi', 'tema-yeni-manset']) {
     kontrol(ad + ': PHP ayrıştırıcısıyla eşlik', () => {
@@ -22,17 +27,33 @@ for (const ad of ['tema4-haberbant', 'tema5-pgwslider', 'tema-main-carousel', 't
         assert.deepEqual(js, php);
     });
 }
-kontrol('MEB adresi normalleştirme', () => assert.equal(guvenliMebUrl('http://ornek.meb.k12.tr', true).href, kok + '/'));
+kontrol('MEB adresi normalleştirme', () => {
+    const ham = 'http://ornek.meb.k12.tr';
+    assert.equal(guvenliMebUrl(ham, true).href, kok + '/');
+    assert.equal(phpDegeri('seyirMebKaynakAdresi($argv[2], true)', ham), kok + '/');
+});
 for (const adres of ['https://evilmeb.gov.tr', 'https://meb.gov.tr.evil.test', 'https://meb.gov.tr@127.0.0.1',
     'https://user@meb.gov.tr', 'https://meb.gov.tr:8443', 'https://127.0.0.1', 'file:///etc/passwd',
-    'https://meb.gov.tr\\@127.0.0.1', 'https://meb.gov.tr\n', 'https://meb.gov.tr./']) {
-    kontrol('İzin dışı adres: ' + JSON.stringify(adres), () => assert.throws(() => guvenliMebUrl(adres)));
+    'https://meb.gov.tr\\@127.0.0.1', 'https://meb.gov.tr\n', 'https://meb.gov.tr./', 'https://@meb.gov.tr']) {
+    kontrol('İzin dışı adres: ' + JSON.stringify(adres), () => {
+        assert.throws(() => guvenliMebUrl(adres));
+        assert.equal(phpDegeri('seyirMebKaynakAdresi($argv[2])', adres), '');
+    });
 }
 for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '172.16.1.1', '169.254.169.254', '100.64.1.1', '0.0.0.0',
-    '192.0.2.1', '198.51.100.1', '203.0.113.1', '224.0.0.1', '::1', 'fc00::1', 'fe80::1', '::ffff:127.0.0.1', '2001:db8::1']) {
-    kontrol('Özel/rezerve IP: ' + ip, () => assert.equal(acikIpMi(ip), false));
+    '192.0.2.1', '198.51.100.1', '203.0.113.1', '224.0.0.1', '::1', 'fc00::1', 'fe80::1', '::ffff:127.0.0.1',
+    '2001:db8::1', '2001:0db8::1', '2001:0:0:0:0:0:0:1', '2001:4860:::8888']) {
+    kontrol('Özel/rezerve veya geçersiz IP: ' + ip, () => {
+        assert.equal(acikIpMi(ip), false);
+        assert.equal(phpDegeri('(bool) seyirMebAcikIpMi($argv[2])', ip), false);
+    });
 }
-kontrol('Küresel IP adresleri', () => { assert(acikIpMi('93.184.216.34')); assert(acikIpMi('2001:4860:4860::8888')); });
+kontrol('Küresel IP adresleri', () => {
+    for (const ip of ['93.184.216.34', '2001:4860:4860::8888']) {
+        assert(acikIpMi(ip));
+        assert(phpDegeri('(bool) seyirMebAcikIpMi($argv[2])', ip));
+    }
+});
 kontrol('Haberlerde tehlikeli bağlantı engeli', () => {
     const sonuc = haberleriAyristir('<div class="main-slider"><a href="https://evil.test/icerikler/haber_1.html"><img src="https://evil.test/x.png" alt="Başlık"></a></div>', kok);
     assert.equal(sonuc.haberler.length, 0);
@@ -50,7 +71,9 @@ function sahteAg(ek = {}) {
         cagrilar.push({ adres: String(adres), ayar });
         if (String(adres).startsWith('https://cloudflare-dns.com/')) return Response.json({ Status: 0,
             Answer: String(adres).includes('type=AAAA') ? [] : [{ type: 1, data: ek.ip || '93.184.216.34' }] });
-        return ek.cevap ? ek.cevap() : new Response(fs.readFileSync(new URL('./fixtures/tema4-haberbant.html', import.meta.url)));
+        const yanit = ek.cevap ? ek.cevap() : new Response(fs.readFileSync(new URL('./fixtures/tema4-haberbant.html', import.meta.url)));
+        if (ayar.headers.Accept.startsWith('text/html')) yanit.headers.set('Content-Type', ek.icerikTuru || 'text/html; charset=UTF-8');
+        return yanit;
     };
     return { getir, cagrilar };
 }
@@ -84,6 +107,7 @@ await yanitKontrol('Haber yanıt sınırı', 413, istek(), ortam, sahteAg({ ceva
 await yanitKontrol('Akışta haber yanıt sınırı', 413, istek(), ortam, sahteAg({ cevap: () => new Response(new ReadableStream({ start(c) {
     c.enqueue(new Uint8Array(2 * 1024 * 1024)); c.enqueue(new Uint8Array(2 * 1024 * 1024)); c.close();
 } })) }));
+await yanitKontrol('HTML dışı haber kaynağı', 415, istek(), ortam, sahteAg({ icerikTuru: 'application/json' }));
 await yanitKontrol('Tanınmayan şablon', 422, istek(), ortam, sahteAg({ cevap: () => new Response('<html>Boş</html>') }));
 const basarili = await yanitKontrol('Haber servisi sözleşmesi', 200, istek());
 const veri = await basarili.cevap.json();
