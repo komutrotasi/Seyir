@@ -839,7 +839,13 @@ const PanoTV = (function () {
     const carouselUrls = new Set();
     let carouselGeneration = 0;
     function releaseCarouselUrls() {
-        if (els.carousel) els.carousel.querySelectorAll('video').forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); });
+        stopCarouselTimer();
+        if (els.carousel) els.carousel.querySelectorAll('video').forEach(v => {
+            v.onended = v.onerror = null;
+            v.pause();
+            v.removeAttribute('src');
+            v.load();
+        });
         carouselUrls.forEach(url => URL.revokeObjectURL(url)); carouselUrls.clear();
     }
     window.addEventListener('pagehide', releaseCarouselUrls);
@@ -939,6 +945,7 @@ const PanoTV = (function () {
                         data-loop="${duyuru.dongu ? 'true' : 'false'}"
                         src="${escapeHtml(videoSrc)}" 
                         ${mutedAttr} ${loopAttr} playsinline preload="auto"></video>
+                    <p class="video-playback-status" role="status" hidden></p>
                 `;
             } else {
                 const haberGorseli = haberGorselAdresi(duyuru);
@@ -1017,10 +1024,7 @@ const PanoTV = (function () {
             els.carousel.appendChild(slide);
         }
 
-        // Karusel slayt zamanlayıcısını başlat veya yenile
-        if (typeof scheduleNextSlide === 'function') {
-            scheduleNextSlide();
-        }
+        scheduleNextSlide();
     }
 
 
@@ -1665,7 +1669,7 @@ const PanoTV = (function () {
                 try {
                     prevVideo.pause();
                     prevVideo.currentTime = 0;
-                    prevVideo.onended = null;
+                    prevVideo.onended = prevVideo.onerror = null;
                 } catch (e) { }
             }
             // Önceki slayttaki YouTube videosunu durdur
@@ -1690,10 +1694,9 @@ const PanoTV = (function () {
     function scheduleNextSlide() {
         stopCarouselTimer();
         const slides = els.carousel.querySelectorAll('.carousel-slide');
-        if (slides.length <= 1) return;
-
         const activeSlide = slides[currentSlide];
         if (!activeSlide) return;
+        const sonrakiVar = slides.length > 1;
 
         const defaultDuration = (panoData && panoData.ayarlar && panoData.ayarlar.karuselSuresi) ? panoData.ayarlar.karuselSuresi : 10000;
 
@@ -1703,30 +1706,32 @@ const PanoTV = (function () {
             const isLoop = videoEl.getAttribute('data-loop') === 'true';
             const autoEnd = !isLoop && videoEl.getAttribute('data-auto-end') !== 'false';
             const maxDurationSec = parseInt(videoEl.getAttribute('data-duration'), 10) || 45;
-
-            try {
-                videoEl.currentTime = 0;
-                const p = videoEl.play();
-                if (p && typeof p.catch === 'function') {
-                    p.catch(err => console.warn('Pano MP4 video autoplay:', err));
+            const durum = activeSlide.querySelector('.video-playback-status');
+            durum.hidden = true;
+            const oynatmaHatasi = hata => {
+                if (!videoEl.isConnected || !activeSlide.classList.contains('active') || hata?.name === 'AbortError') return;
+                if (hata?.name === 'NotAllowedError') {
+                    videoEl.controls = true;
+                    return;
                 }
-            } catch (e) { }
-
-            if (autoEnd) {
-                videoEl.onended = () => {
-                    advanceCarouselSlide();
-                };
-                carouselSlideTimer = setTimeout(() => {
-                    advanceCarouselSlide();
-                }, (maxDurationSec + 3) * 1000);
-            } else {
-                videoEl.onended = null;
-                carouselSlideTimer = setTimeout(() => {
-                    advanceCarouselSlide();
-                }, maxDurationSec * 1000);
+                durum.textContent = 'Video oynatılamadı.';
+                durum.hidden = false;
+                if (sonrakiVar) {
+                    stopCarouselTimer();
+                    carouselSlideTimer = setTimeout(advanceCarouselSlide, 2000);
+                }
+            };
+            videoEl.onerror = () => oynatmaHatasi(videoEl.error);
+            videoEl.onended = sonrakiVar && autoEnd ? advanceCarouselSlide : null;
+            if (sonrakiVar) {
+                carouselSlideTimer = setTimeout(advanceCarouselSlide, (maxDurationSec + (autoEnd ? 3 : 0)) * 1000);
             }
+            if (videoEl.error || !videoEl.getAttribute('src')) oynatmaHatasi(videoEl.error);
+            else videoEl.play().catch(oynatmaHatasi);
             return;
         }
+
+        if (!sonrakiVar) return;
 
         // 2. YouTube Video Kontrolü
         const ytIframe = activeSlide.querySelector('iframe.carousel-youtube');
@@ -1754,9 +1759,6 @@ const PanoTV = (function () {
      */
     function startAnimations() {
         carouselInterval = true;
-
-        // 1. Ana Karusel Döngüsü (Akıllı video ve slayt zamanlayıcısı)
-        scheduleNextSlide();
 
         // 2. 3D Flip Card Döngüsü (Sağ Panel)
         const flipInner = document.getElementById('flip-inner');

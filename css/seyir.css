@@ -658,6 +658,17 @@ html {
     background-color: #000000 !important;
 }
 
+.video-playback-status {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    margin: 0;
+    padding: 8px 12px;
+    background: #1e293b;
+    color: #fff;
+    border-radius: 6px;
+}
+
 .video-slide-badge {
     display: none !important;
 }

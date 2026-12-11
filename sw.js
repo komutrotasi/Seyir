@@ -1,6 +1,6 @@
 /* Seyir: sürümlü uygulama kabuğu; kapsamı ve boyutu sınırlı çalışma önbelleği. */
 // GENERATED-PRECACHE-START
-const RELEASE = "738f0fc0803e6966";
+const RELEASE = "9bb4dd978e3f38ac";
 const PRECACHE_ASSETS = [
     "./",
     "./index.html",
@@ -15,12 +15,12 @@ const PRECACHE_ASSETS = [
     "./data/dini_icerik.json",
     "./data/meb_haberler.json",
     "./css/fontawesome.min.css?v=20260930_ded1c367",
-    "./css/seyir.css?v=20261211_b66a443b",
+    "./css/seyir.css?v=20261211_b196d9f0",
     "./js/sehir-koordinat.js?v=20260930_5f6f637b",
     "./js/data-policy.js?v=20261211_017ab4b0",
     "./js/meb-duyurular.js?v=20261211_906fed82",
     "./js/audio-store.js?v=20261211_c85d6608",
-    "./js/seyir.js?v=20261211_7fac9e9c",
+    "./js/seyir.js?v=20261211_ebe83f0d",
     "./css/admin.css?v=20260930_618c0129",
     "./js/vendor/xlsx.full.min.js?v=20260930_6b3130af",
     "./js/backup.js?v=20261115_f5315ed0",

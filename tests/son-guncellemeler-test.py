@@ -1,6 +1,8 @@
 """Seyir'deki yakın tarihli pano ve yönetim düzeltmelerinin tarayıcı sınaması."""
+import base64
 import datetime
 import os
+from pathlib import Path
 import shutil
 import sys
 
@@ -93,6 +95,64 @@ def zil_senaryosu(browser):
         assert admin.evaluate('SeyirAudioStore.sesSeviyesi(125)') == 100
 
 
+def video_senaryosu(browser):
+    with browser.new_context(service_workers='block') as context:
+        context.route('https://**/*', lambda route: route.abort())
+        pano = context.new_page()
+        pano.goto(BASE + '/index.html')
+        pano.wait_for_function('() => !!PanoTV.getData()')
+        fixture = Path(__file__).with_name('fixtures') / 'pano-ornek-video.mp4'
+        pano.evaluate("""async encoded => {
+            const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+            await SeyirAudioStore.saveAudio('gercek-video', new Blob([bytes], {type: 'video/mp4'}));
+            await SeyirAudioStore.saveAudio('bozuk-video', new Blob(['örnek'], {type: 'video/mp4'}));
+        }""", base64.b64encode(fixture.read_bytes()).decode())
+
+        def videolari_ayarla(*media_ids, sesli=False):
+            pano.evaluate("""([ids, sesli]) => {
+                const veri = SeyirDataPolicy.emptyTemplate();
+                veri.ayarlar.screensaver.aktif = false;
+                veri.karuselVideolar = ids.map((mediaId, index) => ({
+                    id: 'video-' + index, tur:'mp4-file', mediaId, sure:10, otomatikGec:true, sesli
+                }));
+                localStorage.setItem('seyir_public_data', JSON.stringify(veri));
+                dispatchEvent(new StorageEvent('storage', {key:'seyir_public_data'}));
+            }""", [media_ids, sesli])
+
+        videolari_ayarla('gercek-video')
+        pano.wait_for_function("""() => {
+            const video = document.querySelector('.carousel-slide.active video');
+            return video && video.videoWidth > 0 && video.currentTime > 0.05;
+        }""")
+        expect(pano.locator('#pano-carousel .carousel-slide')).to_have_count(1)
+
+        videolari_ayarla('gercek-video', 'gercek-video')
+        pano.wait_for_function("""() => {
+            const slides = document.querySelectorAll('#pano-carousel .carousel-slide');
+            return slides.length === 2 && slides[1].classList.contains('active') &&
+                slides[1].querySelector('video').currentTime > 0.05;
+        }""")
+        pano.evaluate("""() => {
+            const oyna = HTMLMediaElement.prototype.play;
+            HTMLMediaElement.prototype.play = function () {
+                return this.muted ? oyna.call(this) : Promise.reject(new DOMException('Ses izni', 'NotAllowedError'));
+            };
+        }""")
+        videolari_ayarla('gercek-video', sesli=True)
+        expect(pano.locator('#pano-carousel .carousel-slide.active video[controls]')).to_be_visible()
+
+        videolari_ayarla('bozuk-video')
+        expect(pano.locator('.video-playback-status')).to_have_text('Video oynatılamadı.')
+        expect(pano.locator('.video-playback-status')).to_be_visible()
+
+        videolari_ayarla('bozuk-video', 'gercek-video')
+        pano.wait_for_function("""() => {
+            const slides = document.querySelectorAll('#pano-carousel .carousel-slide');
+            return slides.length === 2 && slides[1].classList.contains('active') &&
+                slides[1].querySelector('video').currentTime > 0.05;
+        }""")
+
+
 if __name__ == '__main__':
     with sync_playwright() as playwright:
         chrome = shutil.which('google-chrome') or shutil.which('chromium')
@@ -100,4 +160,7 @@ if __name__ == '__main__':
         if not sys.argv[1:] or 'zil' in sys.argv[1:]:
             zil_senaryosu(browser)
             print('Zil ve tören: sessiz ayar, panel ön dinleme, tek ses ve pano görünümü doğrulandı.')
+        if not sys.argv[1:] or 'video' in sys.argv[1:]:
+            video_senaryosu(browser)
+            print('MP4: tek dosyada otomatik oynatma, videolar arası geçiş ve bozuk medya doğrulandı.')
         browser.close()
