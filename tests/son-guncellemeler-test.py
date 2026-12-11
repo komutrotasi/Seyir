@@ -130,6 +130,8 @@ def video_senaryosu(browser):
             videolari_ayarla('gercek-video')
         pano.wait_for_timeout(200)
         assert pano.evaluate("ilkVideo === document.querySelector('#pano-carousel video')")
+        pano.evaluate("""() => dispatchEvent(new StorageEvent('storage', {key:'seyir_medya_degisti'}))""")
+        pano.wait_for_function("() => ilkVideo !== document.querySelector('#pano-carousel video') && !!document.querySelector('#pano-carousel video')")
 
         videolari_ayarla('gercek-video', 'gercek-video')
         pano.wait_for_function("""() => {

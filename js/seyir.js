@@ -1820,6 +1820,10 @@ const PanoTV = (function () {
         // Admin paneli başka sekmede kaydettiğinde yalnızca açık pano kopyasını yenile.
         window.addEventListener('storage', (event) => {
             if (event.key === 'seyir_public_data') fetchData();
+            if (event.key === 'seyir_medya_degisti') {
+                carouselContentKey = null;
+                fetchData();
+            }
             if (event.key === SeyirMebDuyurular.STORAGE_KEY && mebDuyuruKaynagi()) renderDuyuruGrid();
         });
 

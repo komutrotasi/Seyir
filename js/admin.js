@@ -4447,6 +4447,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (aktarimBasladi) pendingMediaWrites--;
                 jsonIceAktariliyor = false;
             }
+            if (medyaDegisti) {
+                // Tam yedek, aynı medya kimliğiyle farklı bir dosya getirebilir.
+                try { localStorage.setItem('seyir_medya_degisti', crypto.randomUUID()); } catch (_) {}
+            }
             populateForms();
             BhUI.toast('JSON verileri başarıyla yüklendi ve sisteme kaydedildi!', 'success');
         });
