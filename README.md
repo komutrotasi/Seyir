@@ -97,7 +97,6 @@ seyir/
 ├── admin.html / admin.php         # Pano içerik yönetim paneli
 ├── fetch-haberler.php             # MEB haberleri çekme servisi
 ├── fetch-gorsel.php               # MEB görsellerini yazmadan ileten güvenli aracı
-├── CNAME                          # seyir.komutrotasi.com yönlendirmesi
 ├── css/                           # Pano ve ikon stilleri (seyir.css, fontawesome)
 ├── js/                            # Canlı saat, zil, hava durumu mantığı
 ├── img/                           # Logolar, hava durumu ikonları ve görseller

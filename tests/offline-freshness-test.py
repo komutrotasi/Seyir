@@ -13,6 +13,26 @@ with sync_playwright() as p:
  sizes=page.evaluate("""async()=>Object.fromEntries(await Promise.all((await caches.keys()).map(async k=>[k,(await (await caches.open(k)).keys()).length])))""")
  assert sizes['unrelated-app-test']==1
  assert all(n<=64 for k,n in sizes.items() if 'runtime' in k),sizes
+ cache_limits=page.evaluate("""async () => {
+  const ad=(await caches.keys()).find(name=>name.includes('runtime'));
+  const cache=await caches.open(ad);
+  const simdi=Date.now();
+  for (let i=0;i<5;i++) {
+   await cache.put('/sentetik-kayit-'+i,new Response('test',{headers:{
+    'X-Seyir-Gorsel-Bayt':String(8*1024*1024),'X-Seyir-Gorsel-Zaman':String(simdi)
+   }}));
+  }
+  const url='/img/seyir-icon-192.png?sure-test';
+  await cache.put(url,new Response('eskimiş',{headers:{
+   'Content-Type':'image/png','X-Seyir-Gorsel-Bayt':'8','X-Seyir-Gorsel-Zaman':String(simdi-25*60*60*1000)
+  }}));
+  await new Promise((resolve,reject)=>{const img=new Image();img.onload=resolve;img.onerror=reject;img.src=url;});
+  const yeni=await cache.match(url);
+  const kartlar=await Promise.all((await cache.keys()).map(key=>cache.match(key)));
+  return {guncel:Number(yeni?.headers.get('X-Seyir-Gorsel-Zaman'))>=simdi,
+          bayt:kartlar.reduce((total,item)=>total+Number(item.headers.get('X-Seyir-Gorsel-Bayt')),0)};
+ }""")
+ assert cache_limits['guncel'] and 0 < cache_limits['bayt'] <= 32*1024*1024,cache_limits
  awaiter=page.context.new_cdp_session(page);awaiter.send('Network.enable');awaiter.send('Network.setCacheDisabled',{'cacheDisabled':True})
  c.set_offline(True)
  for path in ['/admin.html','/index.html']:

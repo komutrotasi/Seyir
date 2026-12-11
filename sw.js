@@ -1,6 +1,6 @@
 /* Seyir: sürümlü uygulama kabuğu; kapsamı ve boyutu sınırlı çalışma önbelleği. */
 // GENERATED-PRECACHE-START
-const RELEASE = "3891087ce5ce9d71";
+const RELEASE = "8a3371e596256da2";
 const PRECACHE_ASSETS = [
     "./",
     "./index.html",
@@ -15,23 +15,26 @@ const PRECACHE_ASSETS = [
     "./data/dini_icerik.json",
     "./data/meb_haberler.json",
     "./css/fontawesome.min.css?v=20260930_ded1c367",
-    "./css/seyir.css?v=20261211_b196d9f0",
+    "./css/seyir.css?v=20261211_94b5dd18",
     "./js/sehir-koordinat.js?v=20260930_5f6f637b",
     "./js/data-policy.js?v=20261211_017ab4b0",
     "./js/meb-duyurular.js?v=20261211_906fed82",
     "./js/audio-store.js?v=20261211_c85d6608",
-    "./js/seyir.js?v=20261211_7d8e028d",
-    "./css/admin.css?v=20260930_618c0129",
+    "./js/seyir.js?v=20261211_43e38df9",
+    "./css/admin.css?v=20261211_11fb2bfd",
     "./js/vendor/xlsx.full.min.js?v=20260930_6b3130af",
-    "./js/backup.js?v=20261115_f5315ed0",
+    "./js/backup.js?v=20261211_4d3e5e1f",
     "./js/backup-handle-store.js?v=20261004_91354023",
     "./js/local-auth.js?v=20261004_aa39bc11",
-    "./js/admin.js?v=20261211_579a8198"
+    "./js/admin-dialogs.js?v=20261211_df559557",
+    "./js/admin.js?v=20261211_59284b62"
 ];
 // GENERATED-PRECACHE-END
 const PREFIX = 'seyir-' + encodeURIComponent(new URL(self.registration.scope).pathname) + '-';
 const CACHE_NAME = PREFIX + 'shell-' + RELEASE;
-const RUNTIME_NAME = PREFIX + 'runtime-v2';
+const RUNTIME_NAME = PREFIX + 'runtime-v3';
+const GORSEL_BAYT_SINIRI = 32 * 1024 * 1024;
+const GORSEL_YAS_SINIRI = 24 * 60 * 60 * 1000;
 const ASSETS = new Set(PRECACHE_ASSETS.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {
@@ -62,13 +65,32 @@ async function network(request) {
     finally { clearTimeout(timeout); }
 }
 let cacheQueue = Promise.resolve();
-function remember(key, response) {
+function remember(key, response, gorselBayt = 0) {
     cacheQueue = cacheQueue.catch(() => {}).then(async () => {
         const cache = await caches.open(RUNTIME_NAME);
+        if (gorselBayt) {
+            const basliklar = new Headers(response.headers);
+            basliklar.set('X-Seyir-Gorsel-Bayt', String(gorselBayt));
+            basliklar.set('X-Seyir-Gorsel-Zaman', String(Date.now()));
+            response = new Response(response.body, {status: response.status, headers: basliklar});
+        }
         await cache.delete(key);
         await cache.put(key, response);
         const keys = await cache.keys();
-        for (const old of keys.slice(0, Math.max(0, keys.length - 64))) await cache.delete(old);
+        let toplamBayt = 0;
+        let adet = 0;
+        for (const kayit of keys.reverse()) {
+            const sonuc = await cache.match(kayit);
+            if (!sonuc) continue;
+            const bayt = Number(sonuc.headers.get('X-Seyir-Gorsel-Bayt')) || 0;
+            const zaman = Number(sonuc.headers.get('X-Seyir-Gorsel-Zaman'));
+            const eski = bayt && (Date.now() < zaman || Date.now() - zaman > GORSEL_YAS_SINIRI);
+            if (eski || adet >= 64 || toplamBayt + bayt > GORSEL_BAYT_SINIRI) await cache.delete(kayit);
+            else {
+                toplamBayt += bayt;
+                adet++;
+            }
+        }
     });
     return cacheQueue;
 }
@@ -99,10 +121,16 @@ self.addEventListener('fetch', event => {
         event.respondWith((async () => {
             const cache = await caches.open(RUNTIME_NAME);
             const hit = await cache.match(key);
-            if (hit) return hit;
+            const zaman = Number(hit?.headers.get('X-Seyir-Gorsel-Zaman'));
+            if (hit && Date.now() >= zaman && Date.now() - zaman <= GORSEL_YAS_SINIRI) return hit;
+            if (hit) await cache.delete(key);
             try {
                 const res = await network(req);
-                if (res.ok && /^image\//.test(res.headers.get('Content-Type') || '')) await remember(key, res.clone()).catch(() => {});
+                const bayt = Number(res.headers.get('Content-Length'));
+                if (res.ok && Number.isSafeInteger(bayt) && bayt > 0 && bayt <= 8 * 1024 * 1024
+                    && !res.headers.get('Content-Encoding') && /^image\//.test(res.headers.get('Content-Type') || '')) {
+                    await remember(key, res.clone(), bayt).catch(() => {});
+                }
                 return res;
             } catch (_) { return unavailable(); }
         })());

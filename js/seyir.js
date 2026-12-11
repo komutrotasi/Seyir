@@ -497,6 +497,7 @@ const PanoTV = (function () {
     }
 
     window.duyuruGridIndex = 0;
+    let duyuruGridMarkup = '';
 
     function aktifDuyurular() {
         return (panoData.duyurular || []).filter(duyuru => duyuru.aktif !== false);
@@ -683,7 +684,7 @@ const PanoTV = (function () {
                         displayItems.push(allItems[(startIdx + i) % total]);
                     }
 
-                    displayItems.forEach(item => {
+                    displayItems.forEach((item, kartSirasi) => {
                         const sinavKarti = sinavKartlari.has(item);
                         const mebKarti = mebDuyurular.has(item);
                         const renk = String(item.renk || '').toLowerCase();
@@ -747,26 +748,26 @@ const PanoTV = (function () {
                             : '';
 
                         gridHtml += `
-                            <div class="duyuru-accordion-card active" onclick="if (!event.target.closest('a')) toggleDuyuruAccordion(this)" style="background: ${bgGrad}; border: 1.5px solid ${borderColor}; border-left: 5px solid ${themeColor}; border-radius: 14px; padding: 12px 14px; cursor: pointer; transition: all 0.25s ease; box-shadow: 0 8px 20px rgba(0,0,0,0.3); display: flex; flex-direction: column; min-width: 0;">
-                                <div class="duyuru-acc-header" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                                    <div style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;">
-                                        <div style="background: ${themeColor}22; color: ${themeColor}; border: 1px solid ${themeColor}50; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0; box-shadow: 0 2px 8px ${themeColor}30;">
+                            <div class="duyuru-accordion-card active" style="background: ${bgGrad}; border: 1.5px solid ${borderColor}; border-left: 5px solid ${themeColor}; border-radius: 14px; padding: 12px 14px; transition: all 0.25s ease; box-shadow: 0 8px 20px rgba(0,0,0,0.3); display: flex; flex-direction: column; min-width: 0;">
+                                <button type="button" class="duyuru-acc-header" aria-expanded="true" aria-controls="duyuru-icerik-${kartSirasi}">
+                                    <span style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;">
+                                        <span style="background: ${themeColor}22; color: ${themeColor}; border: 1px solid ${themeColor}50; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0; box-shadow: 0 2px 8px ${themeColor}30;">
                                             ${itemEmoji}
-                                        </div>
-                                        <div style="display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 3px;">
+                                        </span>
+                                        <span style="display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 3px;">
                                             <span style="font-weight: 900; font-size: 1.22rem; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: 'Outfit', sans-serif; letter-spacing: 0.3px;">${itemBaslik}</span>
-                                            <div>
+                                            <span>
                                                 <span style="font-size: 0.82rem; font-weight: 800; color: ${themeColor}; background: ${themeColor}22; border: 1px solid ${themeColor}45; padding: 2px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
                                                     ${itemEmoji} ${escapeHtml(badgeText)}
                                                 </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="acc-arrow-box" style="background: rgba(255,255,255,0.08); width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                        <i class="fa-solid fa-chevron-down acc-arrow" style="font-size: 0.82rem; color: #94a3b8; transition: transform 0.3s ease; transform: rotate(180deg);"></i>
-                                    </div>
-                                </div>
-                                <div class="duyuru-acc-body" style="margin-top: 10px; padding-top: 10px; border-top: 1.5px dashed ${themeColor}40; font-size: 1.16rem; color: #f8fafc; line-height: 1.45; flex: 1; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: calc(1.16rem * 1.45 * 4 + 4px);">
+                                            </span>
+                                        </span>
+                                    </span>
+                                    <span class="acc-arrow-box" style="background: rgba(255,255,255,0.08); width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                        <i class="fa-solid fa-chevron-down acc-arrow" aria-hidden="true"></i>
+                                    </span>
+                                </button>
+                                <div class="duyuru-acc-body" id="duyuru-icerik-${kartSirasi}" style="margin-top: 10px; padding-top: 10px; border-top: 1.5px dashed ${themeColor}40; font-size: 1.16rem; color: #f8fafc; line-height: 1.45; flex: 1; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: calc(1.16rem * 1.45 * 4 + 4px);">
                                     ${itemIcerik}
                                 </div>
                                 ${mebLinki}
@@ -775,8 +776,12 @@ const PanoTV = (function () {
                     });
 
                     gridHtml += '</div>';
-                    duyuruGrid.innerHTML = gridHtml;
+                    if (duyuruGridMarkup !== gridHtml) {
+                        duyuruGridMarkup = gridHtml;
+                        duyuruGrid.innerHTML = gridHtml;
+                    }
                 } else {
+                    duyuruGridMarkup = '';
                     duyuruGrid.innerHTML = `
                         <div class="duyuru-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px; text-align: center;">
                             <div style="font-size: 2.2rem; margin-bottom: 8px;">📢</div>
@@ -789,23 +794,17 @@ const PanoTV = (function () {
         }
     }
 
-    window.toggleDuyuruAccordion = function (cardEl) {
-        if (!cardEl || window.innerWidth > 991) return;
-        const body = cardEl.querySelector('.duyuru-acc-body');
-        const arrow = cardEl.querySelector('.acc-arrow');
-        if (!body) return;
-
-        const isOpen = body.style.display === 'block';
-        if (isOpen) {
-            body.style.display = 'none';
-            cardEl.classList.remove('active');
-            if (arrow) arrow.style.transform = 'rotate(0deg)';
-        } else {
-            body.style.display = 'block';
-            cardEl.classList.add('active');
-            if (arrow) arrow.style.transform = 'rotate(180deg)';
-        }
-    };
+    function duyuruAcKapat(event) {
+        const baslik = event.target.closest('.duyuru-acc-header');
+        if (!baslik) return;
+        const kart = baslik.closest('.duyuru-accordion-card');
+        const acik = baslik.getAttribute('aria-expanded') !== 'true';
+        baslik.setAttribute('aria-expanded', String(acik));
+        kart.classList.toggle('active', acik);
+        kart.querySelector('.duyuru-acc-body').hidden = !acik;
+        const link = kart.querySelector('.duyuru-meb-link');
+        if (link) link.hidden = !acik;
+    }
 
     /**
      * YouTube bağlantısından 11 karakterlik video ID'sini ayıklar
@@ -823,6 +822,7 @@ const PanoTV = (function () {
      */
     const carouselUrls = new Set();
     let carouselGeneration = 0;
+    let carouselContentKey = null;
     function releaseCarouselUrls() {
         stopCarouselTimer();
         if (els.carousel) els.carousel.querySelectorAll('video').forEach(v => {
@@ -833,15 +833,16 @@ const PanoTV = (function () {
         });
         carouselUrls.forEach(url => URL.revokeObjectURL(url)); carouselUrls.clear();
     }
-    window.addEventListener('pagehide', releaseCarouselUrls);
+    window.addEventListener('pagehide', () => {
+        carouselGeneration++;
+        carouselContentKey = null;
+        releaseCarouselUrls();
+    });
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) renderCarousel();
+    });
     async function renderCarousel() {
         if (!panoData) return;
-        const generation = ++carouselGeneration;
-        releaseCarouselUrls();
-        els.carousel.innerHTML = '';
-        currentSlide = 0;
-
-        let allSlides = [];
 
         // 1. Karusel Videolarını Dahil Et
         const aktifVideolar = (Array.isArray(panoData.karuselVideolar) ? panoData.karuselVideolar : [])
@@ -871,7 +872,14 @@ const PanoTV = (function () {
             haberSlaytlari = aktifDuyurular();
         }
 
-        allSlides = [...aktifVideolar, ...haberSlaytlari];
+        const allSlides = [...aktifVideolar, ...haberSlaytlari];
+        const contentKey = JSON.stringify([panoData.ayarlar?.karuselSuresi, allSlides]);
+        if (carouselContentKey === contentKey) return;
+        carouselContentKey = contentKey;
+        const generation = ++carouselGeneration;
+        releaseCarouselUrls();
+        els.carousel.innerHTML = '';
+        currentSlide = 0;
 
         if (allSlides.length === 0) {
             els.carousel.innerHTML = `
@@ -1046,69 +1054,6 @@ const PanoTV = (function () {
 
         updateNamazUI();
         ekranKoruyucuyuGuncelle(d);
-    }
-
-    /**
-     * Web Audio API ile Klasik 3 Notalı Okul Zili Ses Efekti (E5 - G#5 - B5)
-     */
-    let audioCtx = null;
-    let lastTriggeredBellTime = '';
-
-    function playSchoolBellSound() {
-        try {
-            if (!audioCtx) {
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            }
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
-            }
-
-            const now = audioCtx.currentTime;
-            const notes = [
-                { f: 659.25, start: 0.0, duration: 0.5 },
-                { f: 830.61, start: 0.45, duration: 0.5 },
-                { f: 987.77, start: 0.9, duration: 0.8 }
-            ];
-
-            notes.forEach(n => {
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(n.f, now + n.start);
-
-                gain.gain.setValueAtTime(0, now + n.start);
-                gain.gain.linearRampToValueAtTime(0.3, now + n.start + 0.05);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.duration);
-
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-
-                osc.start(now + n.start);
-                osc.stop(now + n.start + n.duration);
-            });
-        } catch (e) {
-            console.error("Zil sesi oynatılamadı:", e);
-        }
-    }
-
-    function triggerSchoolBellAnons(anonsData) {
-        const overlay = document.getElementById('bell-anons-overlay');
-        const card = document.getElementById('bell-anons-card');
-        const titleEl = document.getElementById('bell-anons-title');
-        const subEl = document.getElementById('bell-anons-sub');
-
-        if (!overlay || !card || !titleEl || !subEl) return;
-
-        titleEl.textContent = anonsData.title;
-        subEl.textContent = anonsData.sub;
-
-        card.className = 'bell-anons-card ' + (anonsData.type || '');
-        overlay.classList.add('active');
-
-        setTimeout(() => {
-            overlay.classList.remove('active');
-        }, 8000);
     }
 
     /**
@@ -1859,6 +1804,7 @@ const PanoTV = (function () {
      * Başlatma
      */
     function init() {
+        document.getElementById('pano-duyuru-grid')?.addEventListener('click', duyuruAcKapat);
         fetchData();
         updateClock();
         initTypewriter();

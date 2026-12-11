@@ -4318,8 +4318,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function jsonDosyasiIndir(veri, dosyaAdi) {
-        const dataStr = JSON.stringify(veri, null, 4);
-        const blob = new Blob([dataStr], { type: 'application/json;charset=utf-8' });
+        const blob = veri instanceof Blob ? veri : veri?._meta?.tur === 'seyir-full-backup'
+            ? SeyirBackup.toBlob(veri) : new Blob([JSON.stringify(veri, null, 4)], {type: 'application/json;charset=utf-8'});
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -4741,7 +4741,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        let yedekVeri;
+        let yedekBlob;
         let sonuc = 'dahili';
         let hedefMetni = 'Cihaz içi yapılandırma (medya hariç)';
         if (hedefTur === 'klasor') {
@@ -4760,7 +4760,7 @@ document.addEventListener('DOMContentLoaded', () => {
             sonuc = 'indir';
             hedefMetni = 'Tarayıcı indirmesi başlatıldı';
         }
-        if (hedefTur !== 'dahili') yedekVeri = await SeyirBackup.create(snapshot);
+        if (hedefTur !== 'dahili') yedekBlob = SeyirBackup.toBlob(await SeyirBackup.create(snapshot));
         assertBackupSource();
         if (hedefTur === 'klasor' && sonuc !== 'indir') {
             try {
@@ -4768,7 +4768,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const writable = await fileHandle.createWritable();
                 try {
                     assertBackupSource();
-                    await writable.write(JSON.stringify(yedekVeri, null, 4));
+                    await writable.write(yedekBlob);
                     assertBackupSource();
                     await writable.close();
                 } catch (err) {
@@ -4786,7 +4786,7 @@ document.addEventListener('DOMContentLoaded', () => {
         assertEditor();
         if (sonuc === 'indir') {
             assertBackupSource();
-            jsonDosyasiIndir(yedekVeri, dosyaAdi);
+            jsonDosyasiIndir(yedekBlob, dosyaAdi);
         }
         // Beklerken kaydedilmiş diğer değişiklikleri koru. Geçmiş yalnız özel kayda yazılır.
         const guncel = JSON.parse(loadedPrivateRaw);
@@ -4796,7 +4796,7 @@ document.addEventListener('DOMContentLoaded', () => {
             tarih: now.toLocaleString('tr-TR'),
             dosyaAdi: dosyaAdi,
             hedef: hedefMetni,
-            boyut: (new Blob([JSON.stringify(yedekVeri || snapshot)]).size / 1024).toFixed(1) + ' KB',
+            boyut: ((yedekBlob?.size ?? new Blob([JSON.stringify(snapshot)]).size) / 1024).toFixed(1) + ' KB',
             tur: isAuto ? 'Otomatik' : 'Manuel',
             veri: snapshot
         };
@@ -5501,6 +5501,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 card.innerHTML = `
                     <i class="fa-solid fa-grip-vertical grip-icon"></i>
                     <span>${escapeHtml(t)}</span>
+                    <button type="button" id="nobet-ata-${i}" class="btn-card-assign" onclick="openQuickAssignModal('${escapeJsAttr(t)}')" aria-label="${escapeHtml(t)} için nöbet yerini değiştir">↔</button>
                     <button type="button" class="btn-card-remove" onclick="removeTeacherFromZone('${escapeJsAttr(t)}')" title="Havuza Geri Gönder">✕</button>
                 `;
                 const targetZone = document.querySelector(`.dnd-zone[data-zone="${CSS.escape(assignment.yer)}"]`);
@@ -5517,7 +5518,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     card.innerHTML = `
                         <i class="fa-solid fa-grip-vertical grip-icon"></i>
                         <span>${escapeHtml(t)}</span>
-                        <button type="button" class="btn-card-assign" onclick="openQuickAssignModal('${escapeJsAttr(t)}')" title="Nöbet Yerine Ata">+</button>
+                        <button type="button" id="nobet-ata-${i}" class="btn-card-assign" onclick="openQuickAssignModal('${escapeJsAttr(t)}')" aria-label="${escapeHtml(t)} için nöbet yeri ata">+</button>
                     `;
                     poolEl.appendChild(card);
                 }

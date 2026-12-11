@@ -103,7 +103,6 @@ with sync_playwright() as p:
   page.clock.set_fixed_time(datetime.datetime(2026,10,10,6,0,tzinfo=datetime.timezone.utc));page.goto(BASE+'/index.html');page.wait_for_function('() => window.PanoTV && PanoTV.getData()')
   page.evaluate("active=>{const d=SeyirDataPolicy.emptyTemplate();d.zilYonetimi.aktif=active;d.zilYonetimi.haftasonuSessiz=true;d.zilYonetimi.cizelge=[{saat:'09:00',aktif:true,baslik:'TEST'}];localStorage.setItem('seyir_public_data',JSON.stringify(d));dispatchEvent(new StorageEvent('storage',{key:'seyir_public_data'}))}",active)
   page.wait_for_timeout(1200)
-  assert not page.locator('#bell-anons-overlay').evaluate("e=>e.classList.contains('active')")
   assert not page.locator('#seyir-live-bell-banner').is_visible()
   c.close()
  print('Y08: kapalı sistem ve hafta sonu tüm zil bildirimleri sessiz.',flush=True)

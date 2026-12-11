@@ -125,6 +125,11 @@ def video_senaryosu(browser):
             return video && video.videoWidth > 0 && video.currentTime > 0.05;
         }""")
         expect(pano.locator('#pano-carousel .carousel-slide')).to_have_count(1)
+        pano.evaluate("window.ilkVideo = document.querySelector('#pano-carousel video')")
+        with pano.expect_response(lambda response: response.url.endswith('/data/data.json')):
+            videolari_ayarla('gercek-video')
+        pano.wait_for_timeout(200)
+        assert pano.evaluate("ilkVideo === document.querySelector('#pano-carousel video')")
 
         videolari_ayarla('gercek-video', 'gercek-video')
         pano.wait_for_function("""() => {
@@ -267,6 +272,64 @@ def okul_gunu_senaryosu(browser):
         expect(ekran).to_have_attribute('aria-hidden', 'true')
 
 
+def bakim_senaryosu(browser):
+    with browser.new_context(service_workers='block', reduced_motion='reduce') as context:
+        context.route('https://**/*', lambda route: route.abort())
+        admin = context.new_page()
+        admin.goto(BASE + '/admin.html')
+        admin.locator('#local-auth-password').fill('Bakim-test-12345!')
+        admin.locator('#local-auth-password-repeat').fill('Bakim-test-12345!')
+        admin.locator('#local-auth-submit').click()
+        admin.wait_for_function('() => window.dataReady && !!window.editorRelease')
+        admin.evaluate("""() => {
+            appData.tumOgretmenler = ['Sentetik Öğretmen'];
+            appData.duyurular = [{baslik:'Klavye duyurusu', icerik:'Sentetik içerik'}];
+            appData.ayarlar.screensaver.aktif = false;
+            saveData();
+        }""")
+        admin.get_by_role('link', name='Nöbetçi Öğretmenler').click()
+        ata = admin.get_by_role('button', name='Sentetik Öğretmen için nöbet yeri ata')
+        ata.focus()
+        admin.keyboard.press('Enter')
+        dialog = admin.locator('#modal-quick-assign')
+        expect(dialog).to_be_visible()
+        assert admin.evaluate("document.activeElement.closest('[role=dialog]').id") == 'modal-quick-assign'
+        admin.keyboard.press('Shift+Tab')
+        assert admin.evaluate("document.activeElement.closest('[role=dialog]').id") == 'modal-quick-assign'
+        admin.keyboard.press('Escape')
+        expect(dialog).to_be_hidden()
+        expect(ata).to_be_focused()
+        ata.press('Space')
+        dialog.get_by_role('button', name='Bahçe').press('Enter')
+        tasi = admin.get_by_role('button', name='Sentetik Öğretmen için nöbet yerini değiştir')
+        expect(tasi).to_be_focused()
+
+        pano = context.new_page()
+        pano.goto(BASE + '/index.html')
+        duyuru = pano.get_by_role('button', name='Klavye duyurusu', exact=False)
+        expect(duyuru).to_be_visible()
+        assert pano.locator('.acc-arrow').evaluate("el => getComputedStyle(el).transitionDuration") == '0s'
+        icerik_id = duyuru.get_attribute('aria-controls')
+        duyuru.press('Enter')
+        expect(duyuru).to_have_attribute('aria-expanded', 'false')
+        expect(pano.locator('#' + icerik_id)).to_be_hidden()
+        duyuru.press('Space')
+        expect(duyuru).to_have_attribute('aria-expanded', 'true')
+        expect(pano.locator('#' + icerik_id)).to_be_visible()
+
+        assert admin.evaluate("""async () => {
+            const veri = SeyirDataPolicy.emptyTemplate();
+            veri.karuselVideolar = [{tur:'mp4-file', mediaId:'bakim-test'}];
+            const kaynak = new Uint8Array(12 * 1024 * 1024 + 1).fill(37);
+            await SeyirAudioStore.saveAudio('bakim-test', new Blob([kaynak], {type:'video/mp4'}));
+            const yedek = await SeyirBackup.create(veri);
+            const dosya = SeyirBackup.toBlob(yedek);
+            const geri = await SeyirBackup.prepare(JSON.parse(await dosya.text()));
+            const parca = new Uint8Array(await geri.records[0].blob.slice(-2).arrayBuffer());
+            return geri.records[0].size === kaynak.length && parca.every(byte => byte === 37);
+        }""")
+
+
 if __name__ == '__main__':
     with sync_playwright() as playwright:
         chrome = shutil.which('google-chrome') or shutil.which('chromium')
@@ -283,4 +346,7 @@ if __name__ == '__main__':
         if not sys.argv[1:] or 'okul-gunu' in sys.argv[1:]:
             okul_gunu_senaryosu(browser)
             print('Hızlandırılmış okul günü: açılış zili, mesai, boşta kalma, uyanma ve bağlantı dönüşü geçti.')
+        if not sys.argv[1:] or 'bakim' in sys.argv[1:]:
+            bakim_senaryosu(browser)
+            print('Bakım: klavyeyle nöbet atama, pencere odağı, duyuru erişimi ve 12 MB medyalı yedek geçti.')
         browser.close()

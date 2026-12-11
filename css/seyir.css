@@ -1638,120 +1638,6 @@ html {
     color: #10B981;
 }
 
-/* Canlı Ders Zili ve Anons Popup Overlay */
-.bell-anons-overlay {
-    position: fixed;
-    top: 30px;
-    left: 50%;
-    transform: translateX(-50%) translateY(-180px);
-    z-index: 99999;
-    opacity: 0;
-    pointer-events: none;
-    transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease;
-}
-
-.bell-anons-overlay.active {
-    transform: translateX(-50%) translateY(0);
-    opacity: 1;
-    pointer-events: auto;
-}
-
-.bell-anons-card {
-    background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
-    color: white;
-    border: 3px solid #3b82f6;
-    border-radius: 24px;
-    padding: 16px 36px;
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.6), 0 0 35px rgba(59, 130, 246, 0.4);
-    min-width: 480px;
-    backdrop-filter: blur(16px);
-}
-
-.bell-anons-card.teneffus {
-    background: linear-gradient(135deg, #065f46 0%, #064e3b 100%);
-    border-color: #10b981;
-    box-shadow: 0 20px 50px rgba(6, 95, 70, 0.6), 0 0 35px rgba(16, 185, 129, 0.4);
-}
-
-.bell-anons-card.cikis {
-    background: linear-gradient(135deg, #881337 0%, #4c0519 100%);
-    border-color: #f43f5e;
-    box-shadow: 0 20px 50px rgba(136, 19, 55, 0.6), 0 0 35px rgba(244, 63, 94, 0.4);
-}
-
-.bell-anons-icon {
-    font-size: 2.8rem;
-    animation: bellRing 1.2s infinite ease-in-out;
-}
-
-@keyframes bellRing {
-
-    0%,
-    100% {
-        transform: rotate(0deg);
-    }
-
-    20% {
-        transform: rotate(15deg);
-    }
-
-    40% {
-        transform: rotate(-15deg);
-    }
-
-    60% {
-        transform: rotate(10deg);
-    }
-
-    80% {
-        transform: rotate(-10deg);
-    }
-}
-
-.bell-anons-content {
-    display: flex;
-    flex-direction: column;
-}
-
-.bell-anons-title {
-    font-size: 1.8rem;
-    font-weight: 800;
-    font-family: 'Outfit', sans-serif;
-    letter-spacing: 0.5px;
-    line-height: 1.2;
-}
-
-.bell-anons-sub {
-    font-size: 1.05rem;
-    font-weight: 600;
-    opacity: 0.9;
-    margin-top: 4px;
-}
-
-.bell-sound-toggle {
-    background: rgba(59, 130, 246, 0.12);
-    border: 1px solid rgba(59, 130, 246, 0.3);
-    color: var(--primary, #3b82f6);
-    padding: 3px 10px;
-    border-radius: 10px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    transition: all 0.2s ease;
-    margin-left: 12px;
-}
-
-.bell-sound-toggle:hover {
-    background: rgba(59, 130, 246, 0.25);
-    transform: translateY(-1px);
-}
-
 /* Tören ve İstiklal Marşı / Saygı Duruşu Canlı Tam Ekran Görseli */
 .ceremony-overlay {
     position: fixed;
@@ -2599,6 +2485,41 @@ html {
     min-width: 0;
 }
 
+.duyuru-acc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+
+.duyuru-acc-header:focus-visible,
+.duyuru-meb-link:focus-visible {
+    outline: 3px solid #fbbf24;
+    outline-offset: 3px;
+}
+
+.duyuru-acc-body[hidden],
+.duyuru-meb-link[hidden] {
+    display: none !important;
+}
+
+.acc-arrow {
+    font-size: 0.82rem;
+    color: #94a3b8;
+    transition: transform 0.3s ease;
+}
+
+.duyuru-acc-header[aria-expanded="true"] .acc-arrow {
+    transform: rotate(180deg);
+}
+
 .duyuru-meb-link {
     align-self: flex-start;
     margin-top: 6px;
@@ -2626,14 +2547,18 @@ html {
         display: none;
     }
 
-    .acc-arrow-box {
-        display: none !important;
-    }
-
     .duyuru-accordion-card {
         cursor: default !important;
         height: 100%;
         box-sizing: border-box;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .acc-arrow, .duyuru-accordion-card, .screensaver-overlay,
+    .bell-screen-glow, #seyir-live-bell-banner, .flip-inner {
+        animation: none !important;
+        transition: none !important;
     }
 }
 

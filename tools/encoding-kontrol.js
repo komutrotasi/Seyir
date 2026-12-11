@@ -18,9 +18,9 @@ const fs = require('fs');
 const path = require('path');
 
 const KOK = path.resolve(__dirname, '..');
-const UZANTILAR = ['.html', '.css', '.js', '.mjs', '.json', '.jsonc', '.md', '.php'];
+const UZANTILAR = ['.html', '.css', '.js', '.mjs', '.json', '.jsonc', '.md', '.php', '.py', '.sh', '.yml', '.yaml'];
 // Sürümü sabitlenmiş üçüncü taraf vendor kodu kendi dağıtım biçiminde tutulur.
-const ATLA = new Set(['node_modules', '.git', 'meb_images', 'tools', 'vendor']);
+const ATLA = new Set(['node_modules', '.git', 'meb_images', 'vendor']);
 
 const TURKCE = 'çğıöşüÇĞİÖŞÜ';
 
@@ -76,9 +76,11 @@ for (const yol of dosyalar) {
     }
 
     // 5) Bozulmuş karakter kalıpları
-    for (const { desen, ad } of BOZUK_KALIPLAR) {
-        const eslesme = metin.match(desen);
-        if (eslesme) sorunlar.push(`${goreli}: ${eslesme.length} adet ${ad}`);
+    if (yol !== __filename) {
+        for (const { desen, ad } of BOZUK_KALIPLAR) {
+            const eslesme = metin.match(desen);
+            if (eslesme) sorunlar.push(`${goreli}: ${eslesme.length} adet ${ad}`);
+        }
     }
 }
 

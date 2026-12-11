@@ -22,9 +22,35 @@
         return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2,'0')).join('');
     }
     function encode(bytes) {
-        let str = '';
-        for (let i = 0; i < bytes.length; i += 16384) str += String.fromCharCode(...bytes.subarray(i, i + 16384));
-        return btoa(str);
+        if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
+        const parcalar = [];
+        for (let i = 0; i < bytes.length; i += 12288) parcalar.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 12288))));
+        return parcalar.join('');
+    }
+    function decode(data, size) {
+        if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(data);
+        const bytes = new Uint8Array(size);
+        let offset = 0;
+        for (let bas = 0; bas < data.length; bas += 16384) {
+            const parca = atob(data.slice(bas, bas + 16384));
+            if (offset + parca.length > size) throw new Error('Geçersiz medya boyutu.');
+            for (let i = 0; i < parca.length; i++) bytes[offset++] = parca.charCodeAt(i);
+        }
+        if (offset !== size) throw new Error('Geçersiz medya boyutu.');
+        return bytes;
+    }
+    function toBlob(yedek) {
+        const { _meta, veri, medya } = yedek;
+        const parcalar = ['{"_meta":', JSON.stringify(_meta), ',"veri":', JSON.stringify(veri), ',"medya":['];
+        for (const [index, {data, ...alanlar}] of medya.entries()) {
+            if (index) parcalar.push(',');
+            parcalar.push(JSON.stringify(alanlar).slice(0, -1), ',"data":"');
+            // Base64 yalnızca JSON dizesinde kaçış gerektirmeyen ASCII karakterlerinden oluşur.
+            for (let bas = 0; bas < data.length; bas += 256 * 1024) parcalar.push(data.slice(bas, bas + 256 * 1024));
+            parcalar.push('"}');
+        }
+        parcalar.push(']}');
+        return new Blob(parcalar, {type: 'application/json;charset=utf-8'});
     }
     async function create(data) {
         const veri = SeyirDataPolicy.validate(data);
@@ -54,8 +80,8 @@
             for (const m of input.medya) {
                 if (!m || typeof m.id !== 'string' || !m.id || m.id.length > 200 || ids.has(m.id) || typeof m.name !== 'string' || typeof m.type !== 'string' || !/^(audio|video)\/[a-z0-9.+-]+$/i.test(m.type) || !Number.isInteger(m.size) || m.size < 0 || typeof m.data !== 'string' || !/^[a-f0-9]{64}$/.test(m.sha256)) throw new Error('Geçersiz medya kaydı.');
                 total += m.size;
-                if (total > MAX_MEDIA || m.data.length > Math.ceil(m.size / 3) * 4) throw new Error('Medya boyutu sınırı/geçersiz boyut.');
-                const bytes = Uint8Array.from(atob(m.data), c => c.charCodeAt(0));
+                if (total > MAX_MEDIA || m.data.length !== Math.ceil(m.size / 3) * 4) throw new Error('Medya boyutu sınırı/geçersiz boyut.');
+                const bytes = decode(m.data, m.size);
                 if (bytes.length !== m.size || await hash(bytes) !== m.sha256) throw new Error('Medya bütünlük kontrolü başarısız: ' + m.id);
                 ids.add(m.id);
                 records.push({id:m.id,name:m.name,type:m.type,size:m.size,blob:new Blob([bytes],{type:m.type}),updatedAt:new Date().toISOString()});
@@ -94,5 +120,5 @@
             throw new Error('Kayıt tamamlanamadı; önceki kayıt korundu. ' + error.message);
         }
     }
-    window.SeyirBackup = {create, prepare, references, commit, commitPrivate};
+    window.SeyirBackup = {create, prepare, toBlob, references, commit, commitPrivate};
 })();

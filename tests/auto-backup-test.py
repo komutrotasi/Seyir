@@ -50,7 +50,7 @@ with sync_playwright() as p:
   "  chosenDirectoryHandle = {\n"
   "    queryPermission: async () => testBackup.permission,\n"
   "    getFileHandle: async () => ({ createWritable: async () => ({\n"
-  "      write: async body => { if (testBackup.failWrite) throw new Error('Sentetik yazma hatası'); testBackup.data = JSON.parse(body); },\n"
+  "      write: async body => { if (testBackup.failWrite) throw new Error('Sentetik yazma hatası'); testBackup.data = JSON.parse(await body.text()); },\n"
   "      close: async () => { testBackup.closed++; }, abort: async () => { testBackup.aborted++; }\n"
   "    }) })\n"
   "  };\n"

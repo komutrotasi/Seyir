@@ -5346,3 +5346,16 @@ button {
     border: none;
     display: block;
 }
+/* Yönetim penceresi ve klavyeli nöbet atamasında görünür odak. */
+[role="dialog"] :focus-visible,
+.dnd-teacher-card button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-box, .modal-backdrop, .modal-overlay, .dnd-teacher-card {
+        animation: none !important;
+        transition: none !important;
+    }
+}
