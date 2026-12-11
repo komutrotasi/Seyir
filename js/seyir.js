@@ -16,6 +16,7 @@ const PanoTV = (function () {
     let targetDate = null;
     let namazViewToggle = 0;
     let globalNamazTimes = [];
+    let panoGunu = null;
     let dersScrollPos = 0;
     let dersScrollDir = 1;
     let animFrame = null;
@@ -259,26 +260,6 @@ const PanoTV = (function () {
     function renderData() {
         if (!panoData) return;
 
-        const gizlilik = Object.assign({
-            personelAdiGosterim: 'gorev',
-            nobetciGoster: true,
-            rehberOgretmenGoster: false,
-            dersOgretmeniGoster: false
-        }, panoData.gizlilik || {});
-
-        const personelAdiniGoster = (ad, gorev) => {
-            const temiz = String(ad || '').trim();
-            if (!temiz || gizlilik.personelAdiGosterim === 'gizli') return '';
-            if (gizlilik.personelAdiGosterim === 'gorev') return gorev || 'Öğretmen';
-            if (gizlilik.personelAdiGosterim === 'basHarf') {
-                return temiz.split(/\s+/u).filter(Boolean).map(parca => {
-                    const ilk = Array.from(parca)[0] || '';
-                    return ilk ? ilk.toLocaleUpperCase('tr-TR') + '.' : '';
-                }).join(' ');
-            }
-            return temiz;
-        };
-
         // OKUL LOGOSU GÜNCELLEME (Özel Logo Desteği)
         const anaIsim = panoData.okulAdi || '';
         const okulTuru = panoData.okulTuru || '';
@@ -321,18 +302,46 @@ const PanoTV = (function () {
             }
         }
 
-        const avatarColors = ['#F43F5E', '#3B82F6', '#10B981', '#8B5CF6', '#F59E0B'];
-        const classColors = ['#F43F5E', '#3B82F6', '#10B981', '#8B5CF6', '#F59E0B', '#06B6D4', '#EAB308'];
 
         // SOL PANEL: Vaktin İçerikleri (Namaz, Ayet, Hadis, Dua)
         renderDiniIcerik(lastVakitIndex >= 0 ? lastVakitIndex : 0);
 
-        // ARKA YÜZ: Nöbetçiler
+        renderNobetciler(new Date());
+
+        // ALT IZGARA: Duyurular
+        renderDuyuruGrid();
+        if (!window.duyuruGridInterval) {
+            window.duyuruGridInterval = setInterval(() => {
+                window.duyuruGridIndex = (window.duyuruGridIndex || 0) + 1;
+                renderDuyuruGrid();
+            }, 300000); // 5 dakika (300.000 ms)
+        }
+
+        // Arka yüz otomatik kaydırmasını başlat
+        setTimeout(startArkaYuzScroll, 500);
+
+        // ÖN YÜZ: Aktif Dersler (Dikey Liste)
+        renderAktifDerslerUI();
+
+        // Karusel İçeriğini Hazırla (Ana Ekran)
+        renderCarousel();
+
+        // Daktilo yazıları admin/data.json'dan gelmiş olabilir; veri geldikten sonra tazele
+        initTypewriter();
+
+        // Tema ayarı
+        if (panoData.ayarlar && panoData.ayarlar.temaOtomatik) {
+            checkAutoTheme();
+        }
+    }
+
+    function renderNobetciler(bugun) {
+        if (!panoData) return;
+        const gizlilik = panoGizlilikAyarlari();
         const nobetcilerContainer = document.getElementById('pano-nobetciler-back');
         if (nobetcilerContainer) {
             // Gün hesaplama
             const gunler = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
-            const bugun = new Date();
             const bugunAd = gunler[bugun.getDay()];
             const bugunTarih = [bugun.getFullYear(), String(bugun.getMonth() + 1).padStart(2, '0'), String(bugun.getDate()).padStart(2, '0')].join('-');
             // Tarihli çizelgede bugün varsa (boş liste dahil, örn. ara tatil) haftalık şablonun önüne geçer.
@@ -353,7 +362,7 @@ const PanoTV = (function () {
                 nobetcilerContainer.innerHTML = '';
                 gunlukNobetciler.forEach((ogretmen, globalIdx) => {
                     const match = ogretmen.match(/^(.*?)\s*\((.*?)\)$/);
-                    const isim = personelAdiniGoster(
+                    const isim = panoPersonelAdiniBicimle(
                         match ? match[1] : ogretmen,
                         'Nöbetçi Öğretmen ' + (globalIdx + 1)
                     );
@@ -394,32 +403,6 @@ const PanoTV = (function () {
                     </li>
                 `;
             }
-        }
-
-        // ALT IZGARA: Duyurular
-        renderDuyuruGrid();
-        if (!window.duyuruGridInterval) {
-            window.duyuruGridInterval = setInterval(() => {
-                window.duyuruGridIndex = (window.duyuruGridIndex || 0) + 1;
-                renderDuyuruGrid();
-            }, 300000); // 5 dakika (300.000 ms)
-        }
-
-        // Arka yüz otomatik kaydırmasını başlat
-        setTimeout(startArkaYuzScroll, 500);
-
-        // ÖN YÜZ: Aktif Dersler (Dikey Liste)
-        renderAktifDerslerUI();
-
-        // Karusel İçeriğini Hazırla (Ana Ekran)
-        renderCarousel();
-
-        // Daktilo yazıları admin/data.json'dan gelmiş olabilir; veri geldikten sonra tazele
-        initTypewriter();
-
-        // Tema ayarı
-        if (panoData.ayarlar && panoData.ayarlar.temaOtomatik) {
-            checkAutoTheme();
         }
     }
 
@@ -1034,6 +1017,17 @@ const PanoTV = (function () {
      */
     function updateClock() {
         const d = new Date();
+        const gun = d.toDateString();
+        if (panoData && panoGunu !== gun) {
+            const ilkGun = panoGunu === null;
+            panoGunu = gun;
+            if (!ilkGun) {
+                renderNobetciler(d);
+                lastVakitIndex = -1;
+                renderDiniIcerik(0);
+                fetchNamazVakitleri();
+            }
+        }
         updateStatus(d);
         enforceLiveRetention();
 
@@ -1124,10 +1118,14 @@ const PanoTV = (function () {
         return JSON.stringify([k.sehir || '', k.ilce || '', k.enlem, k.boylam]);
     }
 
-    async function fetchWithDeadline(url) {
+    async function fetchJsonWithDeadline(url) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 8000);
-        try { return await fetch(url, { signal: controller.signal }); }
+        try {
+            const response = await fetch(url, { signal: controller.signal });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return await response.json();
+        }
         finally { clearTimeout(timer); }
     }
 
@@ -1142,12 +1140,21 @@ const PanoTV = (function () {
                 const el = document.getElementById(id); if (el) el.textContent = value;
             }
         }
-        show('--°C ' + label, label ? 'Güncel veri bekleniyor' : 'Konum seçin', '🌐');
-        if (k.enlem == null || k.boylam == null || k.enlem === '' || k.boylam === '') return;
+        if (k.enlem == null || k.boylam == null || k.enlem === '' || k.boylam === '') {
+            show('--°C', 'Konum seçin', '🌐');
+            return;
+        }
+        function sonHavayiGoster() {
+            let c;
+            try { c = JSON.parse(localStorage.getItem('seyir_cached_weather_v1')); } catch (_) {}
+            if (!c || c.key !== key || !Number.isFinite(c.temp) || !Number.isFinite(c.ts)
+                || Date.now() < c.ts || Date.now() - c.ts > 7200000) return false;
+            show(`${c.temp}°C ${label}`, `${c.desc} (son kayıt: ${new Date(c.ts).toLocaleTimeString('tr-TR', {hour:'2-digit',minute:'2-digit'})})`, c.emoji);
+            return true;
+        }
+        if (!sonHavayiGoster()) show('--°C ' + label, 'Güncel veri bekleniyor', '🌐');
         try {
-            const res = await fetchWithDeadline(`https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(k.enlem)}&longitude=${encodeURIComponent(k.boylam)}&current_weather=true`);
-            if (!res.ok) throw new Error('Hava durumu HTTP ' + res.status);
-            const json = await res.json();
+            const json = await fetchJsonWithDeadline(`https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(k.enlem)}&longitude=${encodeURIComponent(k.boylam)}&current_weather=true`);
             const w = json.current_weather;
             if (!w || !Number.isFinite(w.temperature) || !Number.isFinite(w.weathercode)) throw new Error('Geçersiz hava durumu');
             if (locationKey() !== key) return;
@@ -1163,10 +1170,7 @@ const PanoTV = (function () {
             try { localStorage.setItem('seyir_cached_weather_v1', JSON.stringify({temp, desc, emoji, key, ts: Date.now()})); } catch (_) {}
         } catch (_) {
             if (locationKey() !== key) return;
-            let c; try { c = JSON.parse(localStorage.getItem('seyir_cached_weather_v1')); } catch (_) {}
-            if (c && c.key === key && Number.isFinite(c.temp) && Date.now() >= c.ts && Date.now() - c.ts <= 7200000) {
-                show(`${c.temp}°C ${label}`, `${c.desc} (son kayıt: ${new Date(c.ts).toLocaleTimeString('tr-TR', {hour:'2-digit',minute:'2-digit'})})`, c.emoji);
-            } else show('--°C ' + label, 'Güncel veri yok', '🌐');
+            if (!sonHavayiGoster()) show('--°C ' + label, 'Güncel veri yok', '🌐');
         }
     }
 
@@ -1190,8 +1194,13 @@ const PanoTV = (function () {
     }
 
     let lastVakitIndex = -1;
-    let namazVeriGunu = null;      // Vakitlerin hangi güne ait olduğunu tutar
+    let namazVeriGunu = null;
+    let namazVeriKonumu = null;
+    let yarinImsak = null;
     let namazSonYenileme = 0;      // Art arda istek atmamak için son yenileme zamanı
+    const namazIstekleri = new Map();
+    const NAMAZ_BUGUN = 'seyir_cached_namaz_v1';
+    const NAMAZ_YARIN = 'seyir_cached_namaz_yarin_v1';
 
     /**
      * Aladhan API saatleri "05:47 (+03)" biçiminde gelebilir.
@@ -1310,11 +1319,12 @@ const PanoTV = (function () {
         if (!globalNamazTimes.length) updateNamazUI();
     }
 
+    function sonrakiNamazVakti(now) {
+        const saat = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        return globalNamazTimes.find(vakit => vakit.time > saat) || yarinImsak;
+    }
+
     function updateNamazUI() {
-        if (namazVeriGunu && namazVeriGunu !== new Date().toDateString()) {
-            globalNamazTimes = []; namazVeriGunu = null;
-            tetikleNamazYenileme('gün değişti');
-        }
         if (!globalNamazTimes.length) {
             for (const [id, value] of Object.entries({'namaz-vakit-adi':'Güncel vakit yok', 'namaz-vakit-saat':'--:--', 'namaz-kalan-sure':'--:--:--', 'namaz-kalan-etiket':'Konum ve bağlantıyı kontrol edin', 'screensaver-namaz-text':'Güncel vakit yok'})) {
                 const el = document.getElementById(id); if (el) el.textContent = value;
@@ -1323,71 +1333,27 @@ const PanoTV = (function () {
         }
 
         const now = new Date();
-        const currentMinutes = now.getHours() * 60 + now.getMinutes();
+        const simdi = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        const currentVakitIndex = globalNamazTimes.filter(vakit => vakit.time <= simdi).length - 1;
+        const currentVakit = globalNamazTimes[currentVakitIndex];
+        const nextVakit = sonrakiNamazVakti(now);
 
-        let currentVakitIndex = globalNamazTimes.length - 1;
-        let currentVakit = globalNamazTimes[currentVakitIndex];
-        let nextVakit = globalNamazTimes[0];
-
-        for (let i = 0; i < globalNamazTimes.length; i++) {
-            const parts = globalNamazTimes[i].time.split(':');
-            const vakitMins = parseInt(parts[0]) * 60 + parseInt(parts[1]);
-            if (currentMinutes >= vakitMins) {
-                currentVakitIndex = i;
-                currentVakit = globalNamazTimes[i];
-                nextVakit = globalNamazTimes[(i + 1) % globalNamazTimes.length];
-            } else {
-                break;
-            }
+        const icerikIndex = Math.max(0, currentVakitIndex);
+        if (lastVakitIndex !== icerikIndex) {
+            const ilkCizim = lastVakitIndex < 0;
+            lastVakitIndex = icerikIndex;
+            renderDiniIcerik(icerikIndex);
+            if (!ilkCizim) tetikleNamazYenileme('vakit girdi');
         }
 
-        // Namaz vakti değişiminde sol paneli (Vaktin Ayeti, Vaktin Hadisi, Vaktin Duası) yenile
-        if (lastVakitIndex !== currentVakitIndex) {
-            const ilkCizim = (lastVakitIndex === -1);
-            lastVakitIndex = currentVakitIndex;
-            renderDiniIcerik(currentVakitIndex);
-
-            // Madde 2.2 — Yeni vakte geçildiğinde vakitleri API'den tazele.
-            // Geri sayım 00:00:01'den doğrudan yeni vakte atladığı için sıfır anı
-            // yakalanamaz; gerçek geçiş sinyali vakit indeksinin değişmesidir.
-            // İlk çizimde tetiklenmez (başlangıçta zaten fetchNamazVakitleri çalışır).
-            if (!ilkCizim) {
-                tetikleNamazYenileme('vakit girdi: ' + currentVakit.name);
-            }
+        let remainingStr = '--:--:--';
+        if (nextVakit) {
+            const [saat, dakika] = nextVakit.time.split(':').map(Number);
+            const hedef = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (nextVakit === yarinImsak ? 1 : 0), saat, dakika);
+            const kalan = Math.max(0, Math.floor((hedef - now) / 1000));
+            remainingStr = [Math.floor(kalan / 3600), Math.floor(kalan / 60) % 60, kalan % 60]
+                .map(deger => String(deger).padStart(2, '0')).join(':');
         }
-
-        // Calculate remaining time to next vakit
-        const nextParts = nextVakit.time.split(':');
-        let nextMins = parseInt(nextParts[0]) * 60 + parseInt(nextParts[1]);
-        const nowTotalSecs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-
-        // Gece yarısı geçişi: sonraki vakit bugünkü dakikadan küçükse ertesi güne ait
-        if (nextMins <= currentMinutes) {
-            nextMins += 24 * 60;
-        }
-        let remainingTotalSeconds = (nextMins * 60) - nowTotalSecs;
-
-        // Negatif saniye koruması (gece yarısı geçişi edge-case)
-        if (remainingTotalSeconds < 0) {
-            remainingTotalSeconds += 24 * 3600;
-        }
-
-        // Negatif/sıfır koruması (yenileme tetiği vakit geçişinde yapılır)
-        if (remainingTotalSeconds <= 0) {
-            remainingTotalSeconds = 0;
-        }
-
-        // Gece yarısı geçişi: eldeki vakitler düne aitse yeni günün vakitlerini çek
-        const bugunAnahtari = now.toDateString();
-        if (namazVeriGunu && namazVeriGunu !== bugunAnahtari) {
-            tetikleNamazYenileme('gün değişti');
-        }
-
-        const h = Math.floor(remainingTotalSeconds / 3600);
-        const m = Math.floor((remainingTotalSeconds % 3600) / 60);
-        const s = remainingTotalSeconds % 60;
-        // Yatsı sonrasında da sayaç ertesi günün İmsak'ına doğru akar (bugünkü İmsak saati yaklaşık değer olarak kullanılır).
-        const remainingStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 
         const view1 = document.getElementById('namaz-card-view1');
         const view2 = document.getElementById('namaz-card-view2');
@@ -1402,27 +1368,17 @@ const PanoTV = (function () {
             return;
         }
 
-        let gosterimAdi = currentVakit.name;
-        if (currentVakit.name === 'İmsak') {
-            gosterimAdi = 'Sabah (İmsak)';
-            if (elTip) elTip.textContent = '🕌 Vaktin Namazı';
-        } else if (currentVakit.name === 'Güneş') {
-            gosterimAdi = 'Güneş';
-            if (elTip) elTip.textContent = '🕌 Güncel Vakit (Kuşluk)';
-        } else {
-            if (elTip) elTip.textContent = '🕌 Vaktin Namazı';
-        }
+        const gosterimAdi = currentVakit?.name === 'İmsak' ? 'Sabah (İmsak)' : (currentVakit?.name || 'İmsak Bekleniyor');
+        if (elTip) elTip.textContent = currentVakit?.name === 'Güneş' ? '🕌 Güncel Vakit (Kuşluk)' : '🕌 Vaktin Namazı';
 
         if (elKalanEtiket) {
-            if (currentVakit.name === 'İmsak' || nextVakit.name === 'Güneş') {
-                elKalanEtiket.textContent = '⏳ Güneş Doğuşuna:';
-            } else {
-                elKalanEtiket.textContent = `⏳ ${nextVakit.name} Vaktine:`;
-            }
+            if (!nextVakit) elKalanEtiket.textContent = 'Yarının imsak saati bekleniyor';
+            else if (nextVakit.name === 'Güneş') elKalanEtiket.textContent = '⏳ Güneş Doğuşuna:';
+            else elKalanEtiket.textContent = `⏳ ${nextVakit.name} Vaktine:`;
         }
 
         if (elAdi) elAdi.textContent = gosterimAdi + ':';
-        if (elSaat) elSaat.textContent = currentVakit.time;
+        if (elSaat) elSaat.textContent = currentVakit?.time || '--:--';
         if (elKalan) elKalan.textContent = remainingStr;
 
         // 5 saniyede bir kartlar arasında otomatik dönüşüm
@@ -1769,36 +1725,73 @@ const PanoTV = (function () {
         }
     }
 
-    /**
-     * Namaz Vakitlerini çek (Aladhan API)
-     */
-    async function fetchNamazVakitleri() {
+    function namazOnbellektenOku(gun, key) {
+        for (const depolama of [NAMAZ_BUGUN, NAMAZ_YARIN]) {
+            try {
+                const kayit = JSON.parse(localStorage.getItem(depolama));
+                if (kayit?.key === key && kayit.gun === gun && Array.isArray(kayit.vakitler)
+                    && kayit.vakitler.length === 6 && kayit.vakitler.every(v => v && typeof v.name === 'string'
+                        && typeof v.time === 'string' && normalizeVakitSaati(v.time) === v.time)) return kayit.vakitler;
+            } catch (_) {}
+        }
+        return null;
+    }
+
+    function namazOnbellegeYaz(depolama, gun, key, vakitler) {
+        try { localStorage.setItem(depolama, JSON.stringify({gun, key, vakitler})); } catch (_) {}
+    }
+
+    function namazGununuGetir(tarih, key, konum) {
+        const apiDay = [tarih.getDate(), tarih.getMonth() + 1, tarih.getFullYear()]
+            .map((deger, sira) => sira < 2 ? String(deger).padStart(2, '0') : deger).join('-');
+        const istekAnahtari = key + ':' + apiDay;
+        if (namazIstekleri.has(istekAnahtari)) return namazIstekleri.get(istekAnahtari);
+
+        const istek = fetchJsonWithDeadline(`https://api.aladhan.com/v1/timings/${apiDay}?latitude=${encodeURIComponent(konum.enlem)}&longitude=${encodeURIComponent(konum.boylam)}&method=13`)
+            .then(yanit => {
+                if (yanit.data?.date?.gregorian?.date !== apiDay) throw new Error('Vakit tarihi uyuşmuyor');
+                const saatler = yanit.data.timings;
+                const vakitler = [['İmsak','Imsak'], ['Güneş','Sunrise'], ['Öğle','Dhuhr'], ['İkindi','Asr'], ['Akşam','Maghrib'], ['Yatsı','Isha']]
+                    .map(([name, kod]) => ({name, time: normalizeVakitSaati(saatler?.[kod])}));
+                if (vakitler.some(v => !v.time)) throw new Error('Vakit verisi eksik');
+                return vakitler;
+            })
+            .finally(() => namazIstekleri.delete(istekAnahtari));
+        namazIstekleri.set(istekAnahtari, istek);
+        return istek;
+    }
+
+    function fetchNamazVakitleri() {
         const key = locationKey();
-        const k = (panoData && panoData.konum) || {};
-        const today = new Date();
-        const day = today.toDateString();
-        const apiDay = [today.getDate(), today.getMonth() + 1, today.getFullYear()].map((v, i) => i < 2 ? String(v).padStart(2, '0') : v).join('-');
-        globalNamazTimes = []; namazVeriGunu = null;
-        try {
-            if (k.enlem == null || k.boylam == null || k.enlem === '' || k.boylam === '') throw new Error('Konum seçin');
-            const res = await fetchWithDeadline(`https://api.aladhan.com/v1/timings/${apiDay}?latitude=${encodeURIComponent(k.enlem)}&longitude=${encodeURIComponent(k.boylam)}&method=13`);
-            if (!res.ok) throw new Error('Vakit HTTP ' + res.status);
-            const json = await res.json();
-            if (!json.data || !json.data.date || json.data.date.gregorian.date !== apiDay) throw new Error('Vakit tarihi uyuşmuyor');
-            const t = json.data.timings;
-            const vakitler = [['İmsak','Imsak'],['Güneş','Sunrise'],['Öğle','Dhuhr'],['İkindi','Asr'],['Akşam','Maghrib'],['Yatsı','Isha']].map(([name, id]) => ({name, time:normalizeVakitSaati(t[id])}));
-            if (vakitler.some(v => !v.time)) throw new Error('Vakit verisi eksik');
-            if (locationKey() !== key || day !== new Date().toDateString()) return;
-            globalNamazTimes = vakitler; namazVeriGunu = day;
-            try { localStorage.setItem('seyir_cached_namaz_v1', JSON.stringify({gun:day, key, vakitler})); } catch (_) {}
-        } catch (_) {
-            if (locationKey() !== key || day !== new Date().toDateString()) return;
-            let c; try { c = JSON.parse(localStorage.getItem('seyir_cached_namaz_v1')); } catch (_) {}
-            if (c && c.key === key && c.gun === day && Array.isArray(c.vakitler) && c.vakitler.length === 6 && c.vakitler.every(v => v && typeof v.name === 'string' && normalizeVakitSaati(v.time) === v.time)) {
-                globalNamazTimes = c.vakitler; namazVeriGunu = day;
-            }
+        const konum = panoData?.konum || {};
+        const bugun = new Date();
+        const yarin = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate() + 1);
+        const gun = bugun.toDateString();
+        const yarinGunu = yarin.toDateString();
+        if (namazVeriGunu !== gun || namazVeriKonumu !== key) {
+            namazVeriGunu = gun;
+            namazVeriKonumu = key;
+            globalNamazTimes = namazOnbellektenOku(gun, key) || [];
+            yarinImsak = namazOnbellektenOku(yarinGunu, key)?.[0] || null;
+            // Ertesi gün kaydı gece yarısında bugünün kaydı olur.
+            if (globalNamazTimes.length) namazOnbellegeYaz(NAMAZ_BUGUN, gun, key, globalNamazTimes);
         }
         updateNamazUI();
+        if (konum.enlem == null || konum.boylam == null || konum.enlem === '' || konum.boylam === '') return;
+
+        const halenGecerli = () => key === locationKey() && gun === new Date().toDateString();
+        namazGununuGetir(bugun, key, konum).then(vakitler => {
+            if (!halenGecerli()) return;
+            globalNamazTimes = vakitler;
+            namazOnbellegeYaz(NAMAZ_BUGUN, gun, key, vakitler);
+            updateNamazUI();
+        }).catch(() => { /* Aynı gün ve konumun geçerli sonucu ekranda kalır. */ });
+        namazGununuGetir(yarin, key, konum).then(vakitler => {
+            if (!halenGecerli()) return;
+            yarinImsak = vakitler[0];
+            namazOnbellegeYaz(NAMAZ_YARIN, yarinGunu, key, vakitler);
+            updateNamazUI();
+        }).catch(() => { /* Doğrulanmış tarih yoksa geri sayım gösterilmez. */ });
     }
 
     /**
@@ -1993,19 +1986,9 @@ const PanoTV = (function () {
                     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
                 });
             }
-            if (namazEl && globalNamazTimes && globalNamazTimes.length > 0) {
-                const now = new Date();
-                const simdi = now.getHours() * 60 + now.getMinutes();
-                let sonraki = null;
-                for (const v of globalNamazTimes) {
-                    const [vh, vm] = v.time.split(':').map(Number);
-                    const vMins = vh * 60 + vm;
-                    if (vMins > simdi) { sonraki = v; break; }
-                }
-                if (!sonraki) sonraki = globalNamazTimes[0]; // gece yarısı ötesi
-                if (sonraki) {
-                    namazEl.textContent = `${sonraki.name}: ${sonraki.time}`;
-                }
+            if (namazEl) {
+                const sonraki = globalNamazTimes.length ? sonrakiNamazVakti(new Date()) : null;
+                namazEl.textContent = sonraki ? `${sonraki.name}: ${sonraki.time}` : 'Güncel vakit yok';
             }
         }
 

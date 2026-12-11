@@ -153,6 +153,74 @@ def video_senaryosu(browser):
         }""")
 
 
+def tarih_senaryosu(browser):
+    gece = datetime.datetime(2026, 10, 5, 20, 50, tzinfo=datetime.timezone.utc)
+    with browser.new_context(timezone_id='Europe/Istanbul', service_workers='block') as context:
+        context.route('https://**/*', lambda route: route.abort())
+        context.route('https://api.open-meteo.com/**', lambda route: route.fulfill(json={
+            'current_weather': {'temperature': 21, 'weathercode': 0}
+        }))
+
+        def vakit_yaniti(route):
+            gun = route.request.url.split('/timings/')[1].split('?')[0]
+            imsak = '05:41' if gun == '06-10-2026' else '05:15'
+            route.fulfill(json={'data': {'date': {'gregorian': {'date': gun}}, 'timings': {
+                'Imsak': imsak, 'Sunrise': '06:55', 'Dhuhr': '12:44',
+                'Asr': '15:10', 'Maghrib': '18:15', 'Isha': '19:44'
+            }}})
+
+        context.route('https://api.aladhan.com/**', vakit_yaniti)
+        pano = context.new_page()
+        pano.clock.set_fixed_time(gece)
+        pano.goto(BASE + '/index.html')
+        pano.wait_for_function('() => !!PanoTV.getData()')
+        pano.evaluate("""() => {
+            const veri = SeyirDataPolicy.emptyTemplate();
+            veri.konum = {sehir:'Test', ilce:'Test', enlem:40, boylam:30};
+            veri.ayarlar.screensaver.aktif = false;
+            veri._meta = {personelSonKullanim:Date.now() + 7 * 86400000};
+            veri.nobetciTarihli = {'2026-10-05':['Sentetik (Bahçe)'], '2026-10-06':[]};
+            veri.nobetciGunluk = {Salı:['Sentetik (Haftalık)'], Cumartesi:['Sentetik (Hafta Sonu)']};
+            localStorage.setItem('seyir_public_data', JSON.stringify(veri));
+            dispatchEvent(new StorageEvent('storage', {key:'seyir_public_data'}));
+        }""")
+        nobet = pano.locator('#pano-nobetciler-back')
+        sayac = pano.locator('#namaz-kalan-sure')
+        expect(nobet).to_contain_text('Bahçe')
+        expect(sayac).to_have_text('05:51:00')
+        expect(pano.locator('#header-weather-temp')).to_contain_text('21°C')
+        context.unroute('https://api.aladhan.com/**')
+        context.unroute('https://api.open-meteo.com/**')
+
+        pano.evaluate("""() => {
+            const getir = window.fetch;
+            window.gövdeIptalleri = 0;
+            window.fetch = (yol, ayarlar) => {
+                if (!String(yol).startsWith('https://api.')) return getir(yol, ayarlar);
+                return Promise.resolve({ok:true, json:() => new Promise((_, reject) => {
+                    ayarlar.signal.addEventListener('abort', () => {
+                        window.gövdeIptalleri++;
+                        reject(ayarlar.signal.reason);
+                    }, {once:true});
+                })});
+            };
+            dispatchEvent(new StorageEvent('storage', {key:'seyir_public_data'}));
+        }""")
+        expect(sayac).to_have_text('05:51:00')
+        expect(pano.locator('#header-weather-temp')).to_contain_text('21°C')
+        pano.wait_for_function('() => window.gövdeIptalleri >= 3', timeout=12000)
+        expect(sayac).to_have_text('05:51:00')
+
+        # Açık panoda gecenin ve takip eden hafta sonunun değişimini bekletmeden çiz.
+        pano.clock.set_fixed_time(gece + datetime.timedelta(minutes=10))
+        expect(nobet).to_contain_text('Bugün Nöbetçi Bulunmuyor')
+        expect(nobet).not_to_contain_text('Haftalık')
+        expect(sayac).to_have_text('05:41:00')
+        pano.clock.set_fixed_time(gece + datetime.timedelta(days=4, minutes=10))
+        expect(nobet).to_contain_text('Hafta Sonu')
+        expect(pano.locator('#namaz-vakit-adi')).to_have_text('Güncel vakit yok')
+
+
 if __name__ == '__main__':
     with sync_playwright() as playwright:
         chrome = shutil.which('google-chrome') or shutil.which('chromium')
@@ -163,4 +231,7 @@ if __name__ == '__main__':
         if not sys.argv[1:] or 'video' in sys.argv[1:]:
             video_senaryosu(browser)
             print('MP4: tek dosyada otomatik oynatma, videolar arası geçiş ve bozuk medya doğrulandı.')
+        if not sys.argv[1:] or 'tarih' in sys.argv[1:]:
+            tarih_senaryosu(browser)
+            print('Tarih ve dış veri: gece yarısı, tatil, hafta sonu, doğrulanmış imsak ve gövde zaman aşımı geçti.')
         browser.close()

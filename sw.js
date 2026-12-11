@@ -1,6 +1,6 @@
 /* Seyir: sürümlü uygulama kabuğu; kapsamı ve boyutu sınırlı çalışma önbelleği. */
 // GENERATED-PRECACHE-START
-const RELEASE = "9bb4dd978e3f38ac";
+const RELEASE = "4077b2ce12e455bc";
 const PRECACHE_ASSETS = [
     "./",
     "./index.html",
@@ -20,7 +20,7 @@ const PRECACHE_ASSETS = [
     "./js/data-policy.js?v=20261211_017ab4b0",
     "./js/meb-duyurular.js?v=20261211_906fed82",
     "./js/audio-store.js?v=20261211_c85d6608",
-    "./js/seyir.js?v=20261211_ebe83f0d",
+    "./js/seyir.js?v=20261211_9d01ab2d",
     "./css/admin.css?v=20260930_618c0129",
     "./js/vendor/xlsx.full.min.js?v=20260930_6b3130af",
     "./js/backup.js?v=20261115_f5315ed0",
