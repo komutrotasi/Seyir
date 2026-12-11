@@ -17,6 +17,7 @@ const PanoTV = (function () {
     let namazViewToggle = 0;
     let globalNamazTimes = [];
     let panoGunu = null;
+    let ekranKoruyucuyuGuncelle = () => {};
     let dersScrollPos = 0;
     let dersScrollDir = 1;
     let animFrame = null;
@@ -215,6 +216,7 @@ const PanoTV = (function () {
 
             // ✅ ÖNCE: Sayfayı hemen render et (ağ beklemeden)
             renderData();
+            ekranKoruyucuyuGuncelle(new Date());
             mebDuyurulariniYenile();
 
             // Eğer interval yoksa (ilk yükleme ise) başlat
@@ -1042,9 +1044,8 @@ const PanoTV = (function () {
             dateEl.textContent = d.toLocaleDateString('tr-TR', options);
         }
 
-        if (globalNamazTimes) {
-            updateNamazUI();
-        }
+        updateNamazUI();
+        ekranKoruyucuyuGuncelle(d);
     }
 
     /**
@@ -1893,13 +1894,16 @@ const PanoTV = (function () {
         }
 
         // ─── Çevrimdışı Durum Rozeti ───
+        let baglantiRozetiZamanlayici;
         const _updateOfflinePill = (isOnline) => {
             const pill = document.getElementById('header-offline-pill');
             if (!pill) return;
+            clearTimeout(baglantiRozetiZamanlayici);
             if (isOnline) {
+                pill.style.display = 'inline-flex';
                 pill.classList.add('online-back');
                 pill.innerHTML = '<i class="fa-solid fa-wifi"></i> Bağlantı Sağlandı';
-                setTimeout(() => { pill.style.display = 'none'; }, 3000);
+                baglantiRozetiZamanlayici = setTimeout(() => { pill.style.display = 'none'; }, 3000);
             } else {
                 pill.style.display = 'inline-flex';
                 pill.classList.remove('online-back');
@@ -1909,7 +1913,7 @@ const PanoTV = (function () {
         window.addEventListener('offline', () => _updateOfflinePill(false));
         window.addEventListener('online', () => {
             _updateOfflinePill(true);
-            mebDuyurulariniYenile();
+            fetchData();
         });
         if (!navigator.onLine) _updateOfflinePill(false);
 
@@ -1926,46 +1930,21 @@ const PanoTV = (function () {
         const overlay = document.getElementById('screensaver-overlay');
         if (!overlay) return;
 
-        let screensaverActive = false;
-        let idleTimer = null;
-        let gracePeriodTimer = null;
-        let gracePeriodActive = false;
-        let screensaverClockInterval = null;
+        let sonEtkilesim = Date.now();
+        let geciciUyanikBitis = 0;
+        let oncekiMesaiDisi = false;
+        let ekranKoruyucuAcik = false;
 
-        /** Varsayılan ayarlar — admin'den gelen panoData.ayarlar.screensaver ile ezilebilir */
-        function getConfig() {
-            const cfg = (panoData && panoData.ayarlar && panoData.ayarlar.screensaver) || {};
-            return {
-                mesaiBitis: cfg.mesaiBitis || '17:30',
-                mesaiBaslangic: cfg.mesaiBaslangic || '07:30',
-                haftasonuUyku: cfg.haftasonuUyku !== false,
-                bosKalmadk: cfg.boslukDakika !== undefined ? Number(cfg.boslukDakika) : 30,
-                aktif: cfg.aktif !== false
-            };
+        function isMesaiDisi(now, config) {
+            const gun = now.getDay();
+            if (config.haftasonuUyku !== false && (gun === 0 || gun === 6)) return true;
+            const [bh, bm] = (config.mesaiBitis || '17:30').split(':').map(Number);
+            const [sh, sm] = (config.mesaiBaslangic || '07:30').split(':').map(Number);
+            const simdi = now.getHours() * 60 + now.getMinutes();
+            return simdi >= bh * 60 + bm || simdi < sh * 60 + sm;
         }
 
-        function isMesaiDisi() {
-            const config = getConfig();
-            if (!config.aktif) return false;
-
-            const now = new Date();
-            const gun = now.getDay(); // 0=Pazar, 6=Cumartesi
-            if (config.haftasonuUyku && (gun === 0 || gun === 6)) return true;
-
-            const hh = now.getHours();
-            const mm = now.getMinutes();
-            const simdi = hh * 60 + mm;
-
-            const [bh, bm] = config.mesaiBitis.split(':').map(Number);
-            const [sh, sm] = config.mesaiBaslangic.split(':').map(Number);
-            const bitis = bh * 60 + bm;
-            const baslangic = sh * 60 + sm;
-
-            // 17:30 - 23:59 veya 00:00 - 07:30
-            return simdi >= bitis || simdi < baslangic;
-        }
-
-        function updateScreensaverClock() {
+        function updateScreensaverClock(now) {
             const name = document.getElementById('screensaver-school-name');
             if (name && panoData) name.textContent = panoData.okulAdi || 'Seyir Dijital Pano';
             const slogan = document.getElementById('screensaver-slogan');
@@ -1977,125 +1956,49 @@ const PanoTV = (function () {
             const namazEl = document.getElementById('screensaver-namaz-text');
 
             if (timeEl) {
-                const now = new Date();
                 timeEl.textContent = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             }
             if (dateEl) {
-                const now = new Date();
                 dateEl.textContent = now.toLocaleDateString('tr-TR', {
                     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
                 });
             }
             if (namazEl) {
-                const sonraki = globalNamazTimes.length ? sonrakiNamazVakti(new Date()) : null;
+                const sonraki = globalNamazTimes.length ? sonrakiNamazVakti(now) : null;
                 namazEl.textContent = sonraki ? `${sonraki.name}: ${sonraki.time}` : 'Güncel vakit yok';
             }
         }
 
-        function activateScreensaver() {
-            if (screensaverActive) return;
-            screensaverActive = true;
-            gracePeriodActive = false;
-
-            // Okul adını, sloganını ve logosunu doldur
-            const nameEl = document.getElementById('screensaver-school-name');
-            if (nameEl && panoData && panoData.okulAdi) {
-                nameEl.textContent = panoData.okulAdi;
+        ekranKoruyucuyuGuncelle = now => {
+            if (!panoData) return;
+            const config = panoData.ayarlar?.screensaver || {};
+            const zaman = now.getTime();
+            const mesaiDisi = isMesaiDisi(now, config);
+            if (oncekiMesaiDisi && !mesaiDisi) {
+                geciciUyanikBitis = 0;
+                sonEtkilesim = zaman;
             }
-            const sloganEl = document.getElementById('screensaver-slogan');
-            if (sloganEl) {
-                const sloganMetni = (panoData && panoData.slogan) ? panoData.slogan.trim() : '';
-                sloganEl.textContent = sloganMetni;
-                sloganEl.style.display = sloganMetni ? 'block' : 'none';
+            oncekiMesaiDisi = mesaiDisi;
+            const bosluk = Math.max(1, Number(config.boslukDakika) || 30) * 60000;
+            const acik = config.aktif !== false && (mesaiDisi
+                ? zaman >= geciciUyanikBitis : zaman - sonEtkilesim >= bosluk);
+            if (acik !== ekranKoruyucuAcik) {
+                ekranKoruyucuAcik = acik;
+                overlay.setAttribute('aria-hidden', String(!acik));
+                overlay.classList.toggle('active', acik);
             }
-            const logoEl = document.getElementById('screensaver-logo-img');
-            if (logoEl && panoData && panoData.okulLogo) {
-                logoEl.src = panoData.okulLogo;
-            }
+            if (acik) updateScreensaverClock(now);
+        };
 
-            // Canlı hava durumu bilgisini aktar
-            const scWeatherText = document.getElementById('screensaver-weather-text');
-            const headerWeatherTemp = document.getElementById('header-weather-temp');
-            const headerWeatherDesc = document.getElementById('header-weather-desc');
-            if (scWeatherText && headerWeatherTemp && headerWeatherTemp.textContent && !headerWeatherTemp.textContent.startsWith('--')) {
-                const descStr = headerWeatherDesc ? ` — ${headerWeatherDesc.textContent}` : '';
-                scWeatherText.textContent = `${headerWeatherTemp.textContent}${descStr}`;
-            }
-
-            overlay.setAttribute('aria-hidden', 'false');
-            overlay.classList.add('active');
-
-            updateScreensaverClock();
-            screensaverClockInterval = setInterval(updateScreensaverClock, 1000);
-        }
-
-        function deactivateScreensaver(graceMode) {
-            if (!screensaverActive) return;
-
-            if (graceMode && isMesaiDisi()) {
-                // Mesai dışı saatte geçici uyanıklık (3 dk)
-                if (gracePeriodActive) return;
-                gracePeriodActive = true;
-                overlay.classList.remove('active');
-                overlay.setAttribute('aria-hidden', 'true');
-                clearInterval(screensaverClockInterval);
-                if (gracePeriodTimer) clearTimeout(gracePeriodTimer);
-                gracePeriodTimer = setTimeout(() => {
-                    gracePeriodActive = false;
-                    if (isMesaiDisi()) activateScreensaver();
-                }, 3 * 60 * 1000);
-                return;
-            }
-
-            screensaverActive = false;
-            gracePeriodActive = false;
-            overlay.classList.remove('active');
-            overlay.setAttribute('aria-hidden', 'true');
-            clearInterval(screensaverClockInterval);
-            if (gracePeriodTimer) { clearTimeout(gracePeriodTimer); gracePeriodTimer = null; }
-        }
-
-        function resetIdleTimer() {
-            const config = getConfig();
-            if (!config.aktif) return;
-            clearTimeout(idleTimer);
-            const bosMs = config.bosKalmadk * 60 * 1000;
-            idleTimer = setTimeout(() => {
-                if (!isMesaiDisi()) activateScreensaver();
-            }, bosMs);
-        }
-
-        // Kullanıcı etkileşimi ekranı uyandırır
-        ['mousemove', 'mousedown', 'touchstart', 'keydown', 'click'].forEach(evt => {
-            document.addEventListener(evt, () => {
-                if (screensaverActive) {
-                    deactivateScreensaver(true);
-                } else {
-                    resetIdleTimer();
-                }
+        for (const olay of ['mousemove', 'mousedown', 'touchstart', 'keydown', 'click']) {
+            document.addEventListener(olay, () => {
+                const now = new Date();
+                sonEtkilesim = now.getTime();
+                if (ekranKoruyucuAcik && oncekiMesaiDisi) geciciUyanikBitis = sonEtkilesim + 3 * 60000;
+                ekranKoruyucuyuGuncelle(now);
             }, { passive: true });
-        });
-
-        // Overlay'e tıklayarak da kapat
-        overlay.addEventListener('click', () => deactivateScreensaver(true));
-
-        // Her dakika mesai saati kontrolü
-        setInterval(() => {
-            const config = getConfig();
-            if (!config.aktif) {
-                if (screensaverActive) deactivateScreensaver(false);
-                return;
-            }
-            if (isMesaiDisi() && !screensaverActive && !gracePeriodActive) {
-                activateScreensaver();
-            } else if (!isMesaiDisi() && screensaverActive) {
-                deactivateScreensaver(false);
-            }
-        }, 60 * 1000);
-
-        // İlk yüklemede kontrol et
-        resetIdleTimer();
-        if (isMesaiDisi()) activateScreensaver();
+        }
+        ekranKoruyucuyuGuncelle(new Date());
     }
 
     // Public API

@@ -221,6 +221,52 @@ def tarih_senaryosu(browser):
         expect(pano.locator('#namaz-vakit-adi')).to_have_text('Güncel vakit yok')
 
 
+def okul_gunu_senaryosu(browser):
+    baslangic = datetime.datetime(2026, 10, 5, 4, 29, tzinfo=datetime.timezone.utc)
+    with browser.new_context(timezone_id='Europe/Istanbul', service_workers='block',
+                             viewport={'width': 1920, 'height': 1080}) as context:
+        context.route('https://**/*', lambda route: route.abort())
+        pano = context.new_page()
+        pano.clock.set_fixed_time(baslangic)
+        pano.goto(BASE + '/index.html')
+        pano.wait_for_function('() => !!PanoTV.getData() && !!seyirPanoZilEngine')
+        pano.evaluate("""() => {
+            const veri = SeyirDataPolicy.emptyTemplate();
+            veri.zilYonetimi.aktif = true;
+            veri.zilYonetimi.cizelge = [{saat:'07:30', baslik:'Sentetik açılış zili', sure:1}];
+            veri.ayarlar.screensaver = {aktif:true, mesaiBaslangic:'07:30', mesaiBitis:'16:30', boslukDakika:5, haftasonuUyku:true};
+            veri.duyurular = [{baslik:'Okul günü kontrolü', icerik:'Sentetik duyuru'}];
+            seyirPanoZilEngine.playMelody = () => {};
+            localStorage.setItem('seyir_public_data', JSON.stringify(veri));
+            dispatchEvent(new StorageEvent('storage', {key:'seyir_public_data'}));
+        }""")
+        ekran = pano.locator('#screensaver-overlay')
+        expect(ekran).to_have_attribute('aria-hidden', 'false')
+        pano.clock.set_fixed_time(baslangic + datetime.timedelta(minutes=1))
+        expect(ekran).to_have_attribute('aria-hidden', 'true')
+        expect(pano.locator('#seyir-live-bell-banner')).to_contain_text('Sentetik açılış zili')
+
+        pano.clock.set_fixed_time(baslangic + datetime.timedelta(minutes=7))
+        expect(ekran).to_have_attribute('aria-hidden', 'false')
+        pano.keyboard.press('Enter')
+        expect(ekran).to_have_attribute('aria-hidden', 'true')
+        context.set_offline(True)
+        expect(pano.locator('#header-offline-pill')).to_contain_text('Çevrimdışı')
+        expect(pano.locator('#pano-duyuru-grid')).to_contain_text('Okul günü kontrolü')
+        context.set_offline(False)
+        expect(pano.locator('#header-offline-pill')).to_contain_text('Bağlantı Sağlandı')
+
+        mesai_bitis = baslangic + datetime.timedelta(hours=9, minutes=1)
+        pano.clock.set_fixed_time(mesai_bitis)
+        expect(ekran).to_have_attribute('aria-hidden', 'false')
+        pano.keyboard.press('Enter')
+        expect(ekran).to_have_attribute('aria-hidden', 'true')
+        pano.clock.set_fixed_time(mesai_bitis + datetime.timedelta(minutes=4))
+        expect(ekran).to_have_attribute('aria-hidden', 'false')
+        pano.clock.set_fixed_time(baslangic + datetime.timedelta(days=1, minutes=1))
+        expect(ekran).to_have_attribute('aria-hidden', 'true')
+
+
 if __name__ == '__main__':
     with sync_playwright() as playwright:
         chrome = shutil.which('google-chrome') or shutil.which('chromium')
@@ -234,4 +280,7 @@ if __name__ == '__main__':
         if not sys.argv[1:] or 'tarih' in sys.argv[1:]:
             tarih_senaryosu(browser)
             print('Tarih ve dış veri: gece yarısı, tatil, hafta sonu, doğrulanmış imsak ve gövde zaman aşımı geçti.')
+        if not sys.argv[1:] or 'okul-gunu' in sys.argv[1:]:
+            okul_gunu_senaryosu(browser)
+            print('Hızlandırılmış okul günü: açılış zili, mesai, boşta kalma, uyanma ve bağlantı dönüşü geçti.')
         browser.close()

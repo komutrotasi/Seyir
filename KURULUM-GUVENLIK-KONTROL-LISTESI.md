@@ -101,4 +101,14 @@ buradan seçilebilir; sunucuya kopyalanmaz. `data/` üzerinden yalnız `data.jso
 `dini_icerik.json` ve `meb_haberler.json` sunulur. Git ignore kuralı web erişimini
 engellemez; sunucu kuralları ve izin listeli paket birlikte kullanılmalıdır.
 
-Toplu doğrulama: `python3 tools/test-runner.py`. Gerçek TV/tahta üzerinde ses izni, yeniden başlatma ve en az bir tam okul günü açık kalma kontrolü ayrıca yapılmalıdır.
+Toplu doğrulama için `python3 tools/test-runner.py` çalıştırın.
+
+## Akıllı tahta ve TV saha kabulü
+
+Test edilen sürümü, cihaz modelini, tarayıcı sürümünü ve test tarihini işletim kaydına yazın. Panoyu bir okul günü boyunca aynı tarayıcı profiliyle açık tutun.
+
+- [ ] Mesai başlangıcında pano tam ekrana döner. Tarihli nöbet ve ilk ders doğru görünür.
+- [ ] Bir giriş ve bir çıkış zili hoparlörden birer kez duyulur. Paneli ikinci sekmede açarak doğrulayın. Ses sıfırda sessiz kalır.
+- [ ] Tek yerel MP4 oynar. İkinci video eklendiğinde slaytlar ilerler. Sesli video için cihazın verdiği izinle oynatma sınanır.
+- [ ] Ağ kesildiğinde çevrimdışı rozeti görünür. Yerel içerik kalır ve bağlantı dönünce uzak veriler yenilenir.
+- [ ] Mesai dışında bir tuş veya dokunuş panoyu uyandırır. Üç dakika sonra ekran koruyucu geri gelir. Cihazı yeniden başlatınca pano açılır.
