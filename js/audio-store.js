@@ -22,6 +22,31 @@
 
     let dbInstance = null;
     let activeAudios = [];
+    const sonZamanliCalma = new Map();
+
+    function sesSeviyesi(deger, varsayilan = 80) {
+        const sayi = typeof deger === 'number' || (typeof deger === 'string' && deger.trim())
+            ? Number(deger) : NaN;
+        return Number.isFinite(sayi) ? Math.min(100, Math.max(0, sayi)) : varsayilan;
+    }
+
+    function zamanindaBirKezCal(tur, dakika, cal) {
+        const anahtar = 'seyir_zamanli_ses_' + tur;
+        const kaydetVeCal = () => {
+            if (sonZamanliCalma.get(tur) === dakika) return;
+            try {
+                if (localStorage.getItem(anahtar) === dakika) return;
+                localStorage.setItem(anahtar, dakika);
+            } catch (_) { /* Bu sekmedeki ikinci tetikleme yine engellenir. */ }
+            sonZamanliCalma.set(tur, dakika);
+            cal();
+        };
+        if (navigator.locks) {
+            navigator.locks.request(anahtar, kaydetVeCal).catch(error => console.warn('Zamanlı ses başlatılamadı:', error));
+        } else {
+            kaydetVeCal();
+        }
+    }
 
     /**
      * IndexedDB veritabanı bağlantısını başlatır
@@ -166,8 +191,7 @@
 
         const objectUrl = URL.createObjectURL(item.blob);
         const audio = new Audio(objectUrl);
-        const vol = Math.max(0.05, Math.min(1.0, (Number(volumePercent) || 80) / 100));
-        audio.volume = vol;
+        audio.volume = sesSeviyesi(volumePercent) / 100;
 
         let cleaned = false;
         const cleanup = (notify = true) => {
@@ -256,7 +280,7 @@
         await replaceAll([]);
     }
     return {
-        listAll, replaceAll, clearAll,
+        listAll, replaceAll, clearAll, sesSeviyesi, zamanindaBirKezCal,
         saveAudio: saveAudio,
         getAudio: getAudio,
         deleteAudio: deleteAudio,

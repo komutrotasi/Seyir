@@ -2182,6 +2182,7 @@ let seyirPanoSonCalanDakika = "";
 let seyirPanoSonCalanTorenDakika = "";
 let seyirPanoZilInterval = null;
 let seyirPanoAktifTorenAudio = null;
+let seyirPanoUzaktanToren = null;
 
 function initSeyirPanoZilEngine() {
     const escapeHtml = PanoTV.escapeHtml;
@@ -2250,6 +2251,8 @@ function initSeyirPanoZilEngine() {
 
         playMelody(type, durationSeconds = 8, volumePercent = 80, customAudioId = null) {
             this.stop();
+            volumePercent = SeyirAudioStore.sesSeviyesi(volumePercent);
+            if (volumePercent === 0) return;
 
             // Yerel Özel Ses Dosyası Oynatma Kontrolü
             if (type === 'custom' || customAudioId) {
@@ -2268,7 +2271,7 @@ function initSeyirPanoZilEngine() {
             const ctx = this.initContext();
             if (!ctx) return;
 
-            const vol = Math.min(1.0, Math.max(0.05, (volumePercent / 100) * 0.65));
+            const vol = volumePercent / 100 * 0.65;
             const now = ctx.currentTime + 0.05;
 
             if (type === 'westminster') {
@@ -2424,17 +2427,10 @@ function initSeyirPanoZilEngine() {
         }, (sure + 1) * 1000);
     }
 
-    // Pano Ekranında Canlı Tören / İstiklal Marşı Başlat
-    function calPanoToren(toren) {
+    const overlay = document.getElementById('pano-ceremony-overlay');
+
+    function gosterPanoToren(toren) {
         const panoData = PanoTV.getData();
-        if (!toren || !toren.audioId || !window.SeyirAudioStore) return;
-
-        if (seyirPanoAktifTorenAudio) {
-            try { seyirPanoAktifTorenAudio.pause(); } catch (e) { }
-            seyirPanoAktifTorenAudio = null;
-        }
-
-        const overlay = document.getElementById('pano-ceremony-overlay');
         const titleEl = document.getElementById('ceremony-display-title');
         const subEl = document.getElementById('ceremony-display-sub');
         const statusEl = document.getElementById('ceremony-status-text');
@@ -2445,13 +2441,22 @@ function initSeyirPanoZilEngine() {
             if (statusEl) statusEl.textContent = (toren.baslik || 'Müzik') + ' çalınıyor...';
             overlay.classList.add('active');
         }
+    }
 
-        window.SeyirAudioStore.playAudio(toren.audioId, toren.sesSeviyesi || 95, () => {
+    // Pano Ekranında Canlı Tören / İstiklal Marşı Başlat
+    function calPanoToren(toren) {
+        if (!toren || !toren.audioId || !window.SeyirAudioStore) return;
+        seyirPanoUzaktanToren = null;
+        if (seyirPanoAktifTorenAudio) SeyirAudioStore.stopAll();
+        gosterPanoToren(toren);
+        const statusEl = document.getElementById('ceremony-status-text');
+
+        window.SeyirAudioStore.playAudio(toren.audioId, SeyirAudioStore.sesSeviyesi(toren.sesSeviyesi, 95), () => {
             if (overlay) overlay.classList.remove('active');
             seyirPanoAktifTorenAudio = null;
         }).then(audioObj => {
             seyirPanoAktifTorenAudio = audioObj;
-            if (!audioObj && overlay && overlay.classList.contains('active')) {
+            if (!audioObj && !seyirPanoUzaktanToren && overlay && overlay.classList.contains('active')) {
                 if (statusEl) statusEl.textContent = '🔊 Sesi Başlatmak İçin Ekrana Dokunun / Tıklayın';
                 const unlockHandler = () => {
                     document.removeEventListener('click', unlockHandler);
@@ -2468,8 +2473,8 @@ function initSeyirPanoZilEngine() {
     if (btnCloseCeremony) {
         btnCloseCeremony.addEventListener('click', () => {
             if (window.SeyirAudioStore) window.SeyirAudioStore.stopAll();
-            const overlay = document.getElementById('pano-ceremony-overlay');
             if (overlay) overlay.classList.remove('active');
+            seyirPanoUzaktanToren = null;
             seyirPanoAktifTorenAudio = null;
         });
     }
@@ -2479,14 +2484,19 @@ function initSeyirPanoZilEngine() {
         if (e.key === 'seyir_toren_trigger' && e.newValue) {
             try {
                 const payload = JSON.parse(e.newValue);
-                if (payload && payload.audioId) {
-                    calPanoToren(payload);
+                if (payload && typeof payload.oynatmaKimligi === 'string') {
+                    seyirPanoUzaktanToren = payload.oynatmaKimligi;
+                    if (overlay) overlay.classList.remove('active');
+                    gosterPanoToren(payload);
                 }
             } catch (err) { }
+        } else if (e.key === 'seyir_toren_bitti' && seyirPanoUzaktanToren === e.newValue) {
+            seyirPanoUzaktanToren = null;
+            if (overlay) overlay.classList.remove('active');
         } else if (e.key === 'seyir_toren_stop') {
             if (window.SeyirAudioStore) window.SeyirAudioStore.stopAll();
-            const overlay = document.getElementById('pano-ceremony-overlay');
             if (overlay) overlay.classList.remove('active');
+            seyirPanoUzaktanToren = null;
             seyirPanoAktifTorenAudio = null;
         }
     });
@@ -2503,7 +2513,6 @@ function initSeyirPanoZilEngine() {
 
         const hh = String(now.getHours()).padStart(2, '0');
         const mm = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
         const dakikaStr = `${hh}:${mm}`;
         const dakikaAnahtari = now.toDateString() + ":" + dakikaStr;
 
@@ -2541,21 +2550,21 @@ function initSeyirPanoZilEngine() {
                 }
 
                 const sure = parseInt(eslesen.sure, 10) || parseInt(config.calmaSuresi, 10) || 8;
-                const ses = parseInt(config.sesSeviyesi, 10) || 80;
-
-                seyirPanoZilEngine.playMelody(melodi, sure, ses, customAudioId);
+                const ses = SeyirAudioStore.sesSeviyesi(config.sesSeviyesi);
                 gosterPanoZilBanner(eslesen, sure);
 
-                // Sesli Anons
-                if (config.sesliAnons && eslesen.anons && eslesen.anons.trim() && window.speechSynthesis) {
-                    setTimeout(() => {
-                        try {
-                            const u = new SpeechSynthesisUtterance(eslesen.anons.trim());
-                            u.lang = 'tr-TR';
-                            window.speechSynthesis.speak(u);
-                        } catch (e) { }
-                    }, Math.min(2500, sure * 600));
-                }
+                SeyirAudioStore.zamanindaBirKezCal('zil', dakikaAnahtari, () => {
+                    seyirPanoZilEngine.playMelody(melodi, sure, ses, customAudioId);
+                    if (ses > 0 && config.sesliAnons && eslesen.anons && eslesen.anons.trim() && window.speechSynthesis) {
+                        setTimeout(() => {
+                            try {
+                                const u = new SpeechSynthesisUtterance(eslesen.anons.trim());
+                                u.lang = 'tr-TR';
+                                window.speechSynthesis.speak(u);
+                            } catch (e) { }
+                        }, Math.min(2500, sure * 600));
+                    }
+                });
             }
         }
 
@@ -2570,7 +2579,7 @@ function initSeyirPanoZilEngine() {
                 });
                 if (eslesenToren) {
                     seyirPanoSonCalanTorenDakika = dakikaAnahtari;
-                    calPanoToren(eslesenToren);
+                    SeyirAudioStore.zamanindaBirKezCal('toren', dakikaAnahtari, () => calPanoToren(eslesenToren));
                 }
             }
         }

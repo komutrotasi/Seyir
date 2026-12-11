@@ -133,7 +133,7 @@ Bu proje [MIT Lisansı](LICENSE) altında korunmaktadır.
 - Yerel yönetici oturumu 2 saattir; açık panel de süre dolunca kilitlenir. Bu kilit, işletim sistemine veya geliştirici araçlarına erişimi olan kişiye karşı bir güvenlik sınırı değildir.
 - Otomatik yedekleme açık ve geçerli bir yönetim oturumu gerektirir. Son kaydedilmiş yapılandırmayı kullanır. Yerel klasöre yazılamazsa planlı yedek beklemede kalır ve yeniden denenir. Tarayıcıya gönderilen indirme isteği, dosyanın kaydedildiğini doğrulamaz.
 - İlk başarılı çevrimiçi kurulumdan sonra uygulama kabuğu çevrimdışı açılır. YouTube ve canlı haber/API erişimi internet gerektirir. Vakit yalnızca aynı gün/konum için; hava kaydı yalnızca aynı konumda en fazla 2 saat kullanılabilir.
-- Zil sesi tarayıcının ses iznine, cihazın uyanık kalmasına ve hoparlöre bağlıdır. Eşzamanlı açık birden fazla zil sekmesi aynı anda ses verebilir; cihazda tek aktif zil ekranı kullanın.
+- Zil sesi tarayıcının ses iznine, cihazın uyanık kalmasına ve hoparlöre bağlıdır. Aynı tarayıcı profili ve site adresindeki sekmeler, zamanlı zil ve tören sesini bir kez başlatır. Yönetimden canlı başlatılan törenin sesi yönetim sekmesinden gelir ve pano tören görünümünü açar. Zil ve tören ses ayarları 0–100 arasındadır.
 - Yeni sürüm arka planda indirilir ve açık Seyir sekmeleri kapanana kadar bekler. Önce paneldeki değişiklikleri kaydedip devam eden yedek/medya işlemlerini tamamlayın; ardından aynı siteye ait tüm Seyir sekmelerini ve uygulama pencerelerini kapatıp yeniden açın. Açık panel ve pano güncelleme nedeniyle otomatik yenilenmez.
 
 ## Doğrulama

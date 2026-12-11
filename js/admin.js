@@ -9577,6 +9577,8 @@ class SeyirAudioZilEngine {
      */
     playMelody(melodyType, durationSeconds = 8, volumePercent = 80, customAudioId = null) {
         this.stop();
+        volumePercent = SeyirAudioStore.sesSeviyesi(volumePercent);
+        if (volumePercent === 0) return;
 
         // Yerel Özel Ses Dosyası Oynatma Kontrolü
         if (melodyType === 'custom' || customAudioId) {
@@ -9600,7 +9602,7 @@ class SeyirAudioZilEngine {
         if (!ctx) return;
 
         this.isPlaying = true;
-        const vol = Math.min(1.0, Math.max(0.05, (volumePercent / 100) * 0.65));
+        const vol = volumePercent / 100 * 0.65;
         const now = ctx.currentTime + 0.05;
 
         if (melodyType === 'alarm') {
@@ -9782,7 +9784,7 @@ function syncZilFormUI() {
     const inpSes = document.getElementById('inp-zil-ses');
     const lblVol = document.getElementById('lbl-zil-vol');
     if (inpSes) {
-        inpSes.value = data.sesSeviyesi || 80;
+        inpSes.value = SeyirAudioStore.sesSeviyesi(data.sesSeviyesi);
         if (lblVol) lblVol.textContent = '%' + inpSes.value;
     }
 
@@ -9820,7 +9822,7 @@ function readZilFormUI() {
     if (selCikis) data.melodiCikis = selCikis.value;
 
     const inpSes = document.getElementById('inp-zil-ses');
-    if (inpSes) data.sesSeviyesi = parseInt(inpSes.value, 10) || 80;
+    if (inpSes) data.sesSeviyesi = SeyirAudioStore.sesSeviyesi(inpSes.value);
 
     const inpSure = document.getElementById('inp-zil-sure');
     if (inpSure) data.calmaSuresi = parseInt(inpSure.value, 10) || 8;
@@ -10009,7 +10011,7 @@ function renderZilKPIs() {
     const elMelodi = document.getElementById('zil-kpi-melodi-adi');
     const elSes = document.getElementById('zil-kpi-ses-seviye');
     if (elMelodi) elMelodi.textContent = getMelodiEtiket(data.melodiOgrenci || 'modern');
-    if (elSes) elSes.textContent = `%${data.sesSeviyesi || 80} Ses`;
+    if (elSes) elSes.textContent = `%${SeyirAudioStore.sesSeviyesi(data.sesSeviyesi)} Ses`;
 
     // Sistem Durumu
     const elDurum = document.getElementById('zil-kpi-durum-metni');
@@ -10115,7 +10117,7 @@ function calZil(zil, tetiklemeTuru = "Otomatik") {
     }
 
     const sure = parseInt(zil.sure, 10) || parseInt(data.calmaSuresi, 10) || 8;
-    const ses = parseInt(data.sesSeviyesi, 10) || 80;
+    const ses = SeyirAudioStore.sesSeviyesi(data.sesSeviyesi);
 
     // Sesi Çal
     seyirZilEngine.playMelody(melodi, sure, ses, customAudioId);
@@ -10138,7 +10140,7 @@ function calZil(zil, tetiklemeTuru = "Otomatik") {
     }
 
     // Sesli anons varsa melodinin ardından veya 2 sn sonra oku
-    if (data.sesliAnons && zil.anons && zil.anons.trim()) {
+    if (ses > 0 && data.sesliAnons && zil.anons && zil.anons.trim()) {
         setTimeout(() => {
             if (SEYIR_LOCAL_AUTH.isAuthenticated() && dataReady) calZilSesliAnons(zil.anons);
         }, Math.min(2500, sure * 600));
@@ -10208,7 +10210,9 @@ function initZilScheduler() {
             const eslesen = aktifZiller.find(z => z.saat === dakikaStr);
             if (eslesen) {
                 sonCalanDakika = dakikaAnahtari;
-                calZil(eslesen, "Otomatik Zamanlayıcı");
+                SeyirAudioStore.zamanindaBirKezCal('zil', dakikaAnahtari, () => {
+                    if (SEYIR_LOCAL_AUTH.isAuthenticated() && dataReady && editorRelease) calZil(eslesen, "Otomatik Zamanlayıcı");
+                });
             }
         }
 
@@ -10224,7 +10228,11 @@ function initZilScheduler() {
                 sonCalanTorenDakika = dakikaAnahtari;
                 const idx = data.torenMuzikleri.indexOf(eslesenToren);
                 if (idx !== -1 && typeof window.onCalToren === 'function') {
-                    window.onCalToren(idx, "Otomatik Tören Zamanlayıcı");
+                    SeyirAudioStore.zamanindaBirKezCal('toren', dakikaAnahtari, () => {
+                        if (SEYIR_LOCAL_AUTH.isAuthenticated() && dataReady && editorRelease) {
+                            window.onCalToren(idx, "Otomatik Tören Zamanlayıcı");
+                        }
+                    });
                 }
             }
         }
@@ -10477,7 +10485,7 @@ window.testSeciliMelodi = function (tur) {
         melodi = document.getElementById('inp-zil-melodi-cikis')?.value || 'westminster';
         if (melodi === 'custom' && data.customAudioCikis) customAudioId = data.customAudioCikis.id;
     }
-    const ses = parseInt(document.getElementById('inp-zil-ses')?.value, 10) || data.sesSeviyesi || 80;
+    const ses = SeyirAudioStore.sesSeviyesi(document.getElementById('inp-zil-ses')?.value ?? data.sesSeviyesi);
     seyirZilEngine.playMelody(melodi, 4, ses, customAudioId);
     if (typeof BhUI !== 'undefined') {
         BhUI.toast(`Melodi test ediliyor: ${getMelodiEtiket(melodi)}`, 'info');
@@ -10610,11 +10618,13 @@ window.onCalToren = function (index, tetiklemeTuru = "Manuel Buton") {
     }
 
     if (window.SeyirAudioStore) {
+        const oynatmaKimligi = crypto.randomUUID();
         window.SeyirAudioStore.stopAll();
-        window.SeyirAudioStore.playAudio(item.audioId, item.sesSeviyesi || 95, () => {
+        const bitir = () => {
             const row = document.getElementById(`row-toren-${item.id}`);
             if (row) row.classList.remove('toren-playing-row');
-        });
+            try { localStorage.setItem('seyir_toren_bitti', oynatmaKimligi); } catch (_) {}
+        };
 
         // Tablo satırına çalıyor efekti ver
         const row = document.getElementById(`row-toren-${item.id}`);
@@ -10625,12 +10635,13 @@ window.onCalToren = function (index, tetiklemeTuru = "Manuel Buton") {
             localStorage.setItem('seyir_toren_trigger', JSON.stringify({
                 id: item.id,
                 baslik: item.baslik,
-                audioId: item.audioId,
+                oynatmaKimligi,
                 torenModu: item.torenModu !== false,
-                sesSeviyesi: item.sesSeviyesi || 95,
-                time: Date.now()
             }));
         } catch (e) { }
+        window.SeyirAudioStore.playAudio(item.audioId, SeyirAudioStore.sesSeviyesi(item.sesSeviyesi, 95), bitir)
+            .then(audio => { if (!audio) bitir(); })
+            .catch(bitir);
 
         if (typeof BhUI !== 'undefined') {
             BhUI.toast(`🇹🇷 "${item.baslik}" çalınıyor...`, 'info');
@@ -10687,8 +10698,9 @@ window.duzenleTorenModal = function (index) {
         document.getElementById('inp-modal-toren-id').value = index;
         document.getElementById('inp-modal-toren-baslik').value = item.baslik || '';
         document.getElementById('inp-modal-toren-saat').value = item.saat || '08:30';
-        document.getElementById('inp-modal-toren-ses').value = item.sesSeviyesi || 95;
-        document.getElementById('lbl-modal-toren-ses').textContent = '%' + (item.sesSeviyesi || 95);
+        const ses = SeyirAudioStore.sesSeviyesi(item.sesSeviyesi, 95);
+        document.getElementById('inp-modal-toren-ses').value = ses;
+        document.getElementById('lbl-modal-toren-ses').textContent = '%' + ses;
         document.getElementById('inp-modal-toren-ekran').checked = item.torenModu !== false;
         document.getElementById('inp-modal-toren-aktif').checked = item.aktif !== false;
 
@@ -11110,7 +11122,7 @@ document.addEventListener('DOMContentLoaded', () => {
             gunler.push(parseInt(c.value, 10));
         });
 
-        const sesSeviyesi = parseInt(document.getElementById('inp-modal-toren-ses')?.value, 10) || 95;
+        const sesSeviyesi = SeyirAudioStore.sesSeviyesi(document.getElementById('inp-modal-toren-ses')?.value, 95);
         const torenModu = document.getElementById('inp-modal-toren-ekran')?.checked !== false;
         const aktif = document.getElementById('inp-modal-toren-aktif')?.checked !== false;
 

@@ -1,0 +1,103 @@
+"""Seyir'deki yakın tarihli pano ve yönetim düzeltmelerinin tarayıcı sınaması."""
+import datetime
+import os
+import shutil
+import sys
+
+from playwright.sync_api import expect, sync_playwright
+
+BASE = os.environ.get('SEYIR_TEST_URL', 'http://127.0.0.1:18765')
+ZAMAN = datetime.datetime(2026, 10, 5, 7, tzinfo=datetime.timezone.utc)
+
+
+def zil_senaryosu(browser):
+    with browser.new_context(timezone_id='Europe/Istanbul', service_workers='block') as context:
+        context.route('https://**/*', lambda route: route.abort())
+        admin = context.new_page()
+        admin.clock.set_fixed_time(ZAMAN)
+        admin.goto(BASE + '/admin.html')
+        admin.locator('#local-auth-password').fill('Zil-test-parolasi-123!')
+        admin.locator('#local-auth-password-repeat').fill('Zil-test-parolasi-123!')
+        admin.locator('#local-auth-submit').click()
+        admin.wait_for_function('() => window.dataReady && !!window.editorRelease')
+        assert admin.evaluate("""async () => {
+            const GercekSes = window.Audio;
+            window.Audio = class extends EventTarget {async play() {} pause() {}};
+            await SeyirAudioStore.saveAudio('zil-testi', new Blob(['örnek'], {type:'audio/wav'}));
+            const audio = await SeyirAudioStore.playAudio('zil-testi', 0);
+            SeyirAudioStore.stopAll();
+            window.Audio = GercekSes;
+            return audio.volume;
+        }""") == 0
+        admin.evaluate("""() => {
+            const zil = getZilVerisi();
+            zil.aktif = true;
+            zil.sesliAnons = true;
+            zil.cizelge = [{saat:'10:01', tur:'ogrenci', anons:'Sentetik anons', sure:1}];
+            zil.torenMuzikleri = [{id:'test', saat:'10:01', baslik:'Sentetik Tören', audioId:'test', sesSeviyesi:0}];
+            syncZilFormUI();
+            const input = document.getElementById('inp-zil-ses');
+            input.value = '0';
+            readZilFormUI();
+            saveData();
+            syncZilFormUI();
+            window.zilCagri = [];
+            window.torenCagri = [];
+            window.anonsCagri = 0;
+            speechSynthesis.speak = () => window.anonsCagri++;
+            seyirZilEngine.playMelody = (...args) => window.zilCagri.push(args[2]);
+            SeyirAudioStore.playAudio = async (_id, volume, bitir) => {
+                window.torenCagri.push(volume);
+                window.torenBitir = bitir;
+                return {pause() {}};
+            };
+        }""")
+        assert admin.locator('#inp-zil-ses').input_value() == '0'
+        assert admin.evaluate("getZilVerisi().sesSeviyesi") == 0
+        admin.evaluate("testSeciliMelodi('ogrenci')")
+        assert admin.evaluate("window.zilCagri.splice(0)") == [0]
+        admin.evaluate("duzenleTorenModal(0)")
+        assert admin.locator('#inp-modal-toren-ses').input_value() == '0'
+        assert admin.locator('#lbl-modal-toren-ses').text_content() == '%0'
+        pano = context.new_page()
+        pano.clock.set_fixed_time(ZAMAN)
+        pano.goto(BASE + '/index.html')
+        pano.wait_for_function('() => !!PanoTV.getData() && !!seyirPanoZilEngine')
+        pano.evaluate("""() => {
+            window.zilCagri = [];
+            window.torenCagri = [];
+            window.anonsCagri = 0;
+            speechSynthesis.speak = () => window.anonsCagri++;
+            seyirPanoZilEngine.playMelody = (...args) => window.zilCagri.push(args[2]);
+            SeyirAudioStore.playAudio = async (_id, volume) => {
+                window.torenCagri.push(volume);
+                return {pause() {}};
+            };
+        }""")
+        for page in (admin, pano):
+            page.clock.set_fixed_time(ZAMAN + datetime.timedelta(minutes=1))
+        pano.wait_for_function("() => ['zil', 'toren'].every(tur => localStorage.getItem('seyir_zamanli_ses_' + tur)?.endsWith('10:01'))")
+        expect(pano.locator('#seyir-live-bell-banner')).to_be_visible()
+        pano.wait_for_timeout(1250)
+        for event in ('zilCagri', 'torenCagri'):
+            assert admin.evaluate(event) + pano.evaluate(event) == [0], event
+        assert admin.evaluate('anonsCagri') + pano.evaluate('anonsCagri') == 0
+
+        admin.evaluate('window.onCalToren(0)')
+        expect(pano.locator('#pano-ceremony-overlay.active')).to_be_visible()
+        pano.wait_for_timeout(100)
+        assert len(admin.evaluate('torenCagri') + pano.evaluate('torenCagri')) == 2
+        admin.evaluate('window.torenBitir()')
+        expect(pano.locator('#pano-ceremony-overlay.active')).to_have_count(0)
+        assert admin.evaluate('SeyirAudioStore.sesSeviyesi(0)') == 0
+        assert admin.evaluate('SeyirAudioStore.sesSeviyesi(125)') == 100
+
+
+if __name__ == '__main__':
+    with sync_playwright() as playwright:
+        chrome = shutil.which('google-chrome') or shutil.which('chromium')
+        browser = playwright.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+        if not sys.argv[1:] or 'zil' in sys.argv[1:]:
+            zil_senaryosu(browser)
+            print('Zil ve tören: sessiz ayar, panel ön dinleme, tek ses ve pano görünümü doğrulandı.')
+        browser.close()
