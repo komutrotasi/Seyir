@@ -1,6 +1,6 @@
 /* Seyir: sürümlü uygulama kabuğu; kapsamı ve boyutu sınırlı çalışma önbelleği. */
 // GENERATED-PRECACHE-START
-const RELEASE = "25c35caa8ba7c13b";
+const RELEASE = "111576b5400d1084";
 const PRECACHE_ASSETS = [
     "./",
     "./index.html",
@@ -36,6 +36,12 @@ const RUNTIME_NAME = PREFIX + 'runtime-v3';
 const GORSEL_BAYT_SINIRI = 32 * 1024 * 1024;
 const GORSEL_YAS_SINIRI = 24 * 60 * 60 * 1000;
 const ASSETS = new Set(PRECACHE_ASSETS.map(path => new URL(path, self.registration.scope).href));
+const PAGE_ASSETS = new Map([
+    ['', './'],
+    ['index.html', './index.html'],
+    ['admin', './admin.html'],
+    ['admin.html', './admin.html']
+]);
 
 self.addEventListener('install', event => {
     // Tek bir zorunlu varlık bile eksikse eski çalışan sürüm korunur.
@@ -99,8 +105,24 @@ self.addEventListener('fetch', event => {
     const url = new URL(req.url);
     const scope = new URL(self.registration.scope);
     if (req.method !== 'GET' || req.headers.has('range') || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
-    // API yanıtlarını burada güncelmiş gibi sunma; tarih/konum kontrolü istemcide yapılır.
     const relative = url.pathname.slice(scope.pathname.length);
+    const pageAsset = req.mode === 'navigate' && PAGE_ASSETS.get(relative);
+    if (pageAsset) {
+        event.respondWith((async () => {
+            const cache = await caches.open(CACHE_NAME);
+            const page = await cache.match(new URL(pageAsset, scope).href);
+            if (!page || (page.redirected && new URL(page.url).origin !== scope.origin)) {
+                return network(req).catch(unavailable);
+            }
+            // Cloudflare'ın 307 ile ulaşılan HTML yanıtını tarayıcı gezinmede reddeder.
+            // HTML gövdesini ve güvenlik başlıklarını yeni bir sayfa yanıtında koru.
+            return page.redirected ? new Response(page.body, {
+                status: page.status, statusText: page.statusText, headers: page.headers
+            }) : page;
+        })());
+        return;
+    }
+    // API yanıtlarını burada güncelmiş gibi sunma; tarih/konum kontrolü istemcide yapılır.
     const isData = ['data/data.json', 'data/dini_icerik.json', 'data/meb_haberler.json'].includes(relative);
     const key = isData ? new URL(relative, scope).href : req.url;
     if (isData) {

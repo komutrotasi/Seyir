@@ -1,7 +1,9 @@
 """Gerçek SW güncellemesi: taslak/yedek korunur, son sekme kapanınca yeni sürüm açılır."""
+from datetime import datetime, timezone
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+from urllib.parse import urlsplit
 import re, shutil
 from playwright.sync_api import sync_playwright
 
@@ -10,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class Handler(SimpleHTTPRequestHandler):
     revision = 1
+    cloudflare_urls = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -24,6 +27,16 @@ class Handler(SimpleHTTPRequestHandler):
             pass  # Kapanan sekme/iptal edilen kurulum HTTP aktarımını kesebilir.
 
     def do_GET(self):
+        if self.cloudflare_urls:
+            route = urlsplit(self.path).path
+            target = {'/admin.html': '/admin', '/index.html': '/'}.get(route)
+            if target:
+                self.send_response(307)
+                self.send_header('Location', target)
+                self.end_headers()
+                return
+            if route == '/admin':
+                self.path = '/admin.html'
         if self.path == '/sw.js':
             source = (ROOT / 'sw.js').read_text(encoding='utf-8')
             source = re.sub(r'const RELEASE = "[^"]+";',
@@ -40,6 +53,58 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         super().do_GET()
+
+    def end_headers(self):
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        super().end_headers()
+
+
+def check_cloudflare_navigation(browser, base):
+    Handler.revision = 4
+    Handler.cloudflare_urls = True
+    context = browser.new_context(viewport={'width': 1920, 'height': 1080}, timezone_id='Europe/Istanbul')
+    page = context.new_page()
+    page.clock.set_fixed_time(datetime(2026, 12, 11, 7, tzinfo=timezone.utc))  # Türkiye saatiyle 10.00.
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    initial = page.goto(base + '/admin.html')
+    assert initial.url == base + '/admin' and initial.request.redirected_from is not None
+    page.wait_for_function('() => !!navigator.serviceWorker.controller')
+    assert page.evaluate("""async () => {
+        const cache = await caches.open('seyir-%2F-shell-update-test-4');
+        return (await cache.match('/admin.html')).redirected &&
+            (await cache.match('/index.html')).redirected;
+    }""")
+    page.locator('#local-auth-password').fill('Synthetic-Transitions-123!')
+    page.locator('#local-auth-password-repeat').fill('Synthetic-Transitions-123!')
+    page.locator('#local-auth-submit').click()
+    page.wait_for_function('() => window.dataReady')
+
+    cdp = context.new_cdp_session(page)
+    cdp.send('Network.enable')
+    cdp.send('Network.setCacheDisabled', {'cacheDisabled': True})
+    for offline in (False, True):
+        context.set_offline(offline)
+        with page.expect_navigation() as navigation:
+            page.locator('.nav-home-link').click()
+        pano = navigation.value
+        assert pano.ok and pano.from_service_worker and pano.url == base + '/index.html'
+        assert pano.headers.get('x-content-type-options') == 'nosniff'
+        page.wait_for_function('() => !!window.PanoTV?.getData()')
+
+        with page.expect_navigation() as navigation:
+            page.locator('a[href="admin.html"]:visible').first.click()
+        admin = navigation.value
+        assert admin.ok and admin.from_service_worker and admin.url == base + '/admin.html'
+        assert admin.headers.get('x-content-type-options') == 'nosniff'
+        page.wait_for_function('() => window.dataReady')
+
+        canonical = page.goto(base + '/admin')
+        assert canonical.ok and canonical.from_service_worker
+        page.wait_for_function('() => window.dataReady')
+    assert errors == [], errors
+    print('Cloudflare 307 yönlendirmelerinde pano ve yönetim geçişi çevrimiçi ve çevrimdışı doğrulandı.', flush=True)
+    context.close()
 
 
 server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
@@ -137,6 +202,8 @@ try:
         assert page.evaluate('localStorage.getItem("seyir_admin_data")') == old_private
         assert errors == [], errors
         print('Eksik varlıkta çalışan sürüm ve çevrimdışı açılış korundu.', flush=True)
+        context.close()
+        check_cloudflare_navigation(browser, base)
         browser.close()
 finally:
     server.shutdown()
