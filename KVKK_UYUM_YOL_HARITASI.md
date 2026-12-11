@@ -40,7 +40,7 @@ Aşağıdaki teknik tespitler 19 Kasım'daki yerel dosya incelemesine dayanır. 
 | MEB aracılarının PHP ve Worker sürümleri var | `fetch-haberler.php`, `fetch-gorsel.php`, `cloudflare/worker.mjs` | İstek, yönlendirme, hata ve günlük davranışı birlikte envantere alınacak (A7) |
 | Tam özel yedek ve cihaz içi geçmiş var | `js/backup.js`, `README.md` | SHA-256 bütünlük özeti şifreleme değildir; geçmiş medya kopyalamaz ve cihaz kaybını karşılamaz |
 | Saklama ve cihaz temizliği uygulanmış | `js/data-policy.js`, `js/local-auth.js`, `js/admin.js` | Serbest metin, medya, eski sekmeler ve dış yedekler için kapsam ayrıca doğrulanacak |
-| A1 ve A2 için önceki yerel doğrulama kaydı var | 15 Kasım test kaydı ve [10 Aralık yeniden doğrulaması](ANALIZ-2026-12-10.md#4-önceki-raporların-yeniden-teyidi) | 19 Kasım belge çalışmasında yeniden test edilmedi. 10 Aralık yerel testleri geçti |
+| A1 ve A2 için önceki yerel doğrulama kaydı var | 15 Kasım test kaydı ve [proje analizindeki test kanıtı](ANALIZ-2026-12-11.md#4-önceki-raporların-yeniden-teyidi) | 19 Kasım belge çalışmasında yeniden test edilmedi. 10 Aralık yerel testleri geçti |
 | A3 değişiklikleri ve testi yerel ağaçta mevcut | `removeTeacherAssignments`, `tests/teacher-removal-test.py` | Uygulama başlanmış; tarayıcı testi ve son regresyon sonucu kesinleşmeden tamamlandı işaretlenmeyecek |
 | Cloudflare yapılandırmasında observability kapalı | `cloudflare/wrangler.jsonc` | Dosyadaki ayar, hesapta ve canlıda tüm günlüklerin kapalı olduğunun kanıtı değildir |
 | Yayın paketleri izin listesi kullanıyor | `tools/dagitim-hazirla.js`, `tools/cloudflare-paketi.js` | Bu iç yol haritası yayın listesinde yok; kamu aydınlatması ayrıca hazırlanmalı |
@@ -120,7 +120,7 @@ PBKDF2 parola özeti, açık yerel içeriği şifrelemez. Cihaza veya aynı orig
 
 ## 7. Önceliklendirilmiş uygulama sırası
 
-Durumlar: **Yerelde doğrulandı** önceki tarihli test kaydını, **Doğrulama bekliyor** tamamlanmamış kabulü, **Açık** uygulanacak işi belirtir. Aşağıdaki A/B/C kodları 14 Kasım teknik taramasındaki 18 işi gösterir. [10 Aralık proje analizi](ANALIZ-2026-12-10.md#4-önceki-raporların-yeniden-teyidi) bu işlerin güncel kaynak ve test karşılığını içerir.
+Durumlar: **Yerelde doğrulandı** önceki tarihli test kaydını, **Doğrulama bekliyor** tamamlanmamış kabulü, **Açık** uygulanacak işi belirtir. Aşağıdaki A/B/C kodları 14 Kasım teknik taramasındaki 18 işi gösterir. [11 Aralık proje analizi](ANALIZ-2026-12-11.md#4-önceki-raporların-yeniden-teyidi) bu işlerin güncel kaynak ve test karşılığını içerir.
 
 | Aşama / iş | İşlem | Sorumlu | Kabul kanıtı | Bağımlılık / durum |
 | --- | --- | --- | --- | --- |
@@ -223,7 +223,7 @@ Bu örnek tamamlanmış aydınlatma metni değildir. "Hiçbir kişisel veri işl
 
 **Yapı referansı:** Mikat projesindeki `KVKK_UYUM_YOL_HARITASI.md` (19 Kasım 2026). Bölüm düzeni uyarlanmıştır; Mikat'a ait Google Drive akışları, test sorumlulukları ve uygulama varsayımları Seyir'e taşınmamıştır. Mikat dosyası değiştirilmemiştir.
 
-**Bu çalışmada okunan yerel kaynaklar:** 14 Kasım teknik iş taraması ([10 Aralık teyidi](ANALIZ-2026-12-10.md)), [README](README.md), [veri şeması](data/VERI-SEMASI.md), [aydınlatma taslağı](KVKK-AYDINLATMA-SABLONU.md), [kurulum kontrol listesi](KURULUM-GUVENLIK-KONTROL-LISTESI.md); bölüm 2'de belirtilen kaynak kod ve paketleme dosyaları.
+**Bu çalışmada okunan yerel kaynaklar:** 14 Kasım teknik iş taraması ([11 Aralık güncellemesi](ANALIZ-2026-12-11.md)), [README](README.md), [veri şeması](data/VERI-SEMASI.md), [aydınlatma taslağı](KVKK-AYDINLATMA-SABLONU.md), [kurulum kontrol listesi](KURULUM-GUVENLIK-KONTROL-LISTESI.md); bölüm 2'de belirtilen kaynak kod ve paketleme dosyaları.
 
 Aşağıdaki bağlantılar Mikat belgesindeki birincil kaynaklardan ve Seyir'in API belgelerinden seçilmiş **yeniden inceleme listesidir**. Bu uyarlamada web sayfaları ve güncel sağlayıcı şartları yeniden okunmamış; hesap sözleşmesi, güncel saklama süresi, ülke veya hukuki uygunluk teyidi verilmemiştir.
 

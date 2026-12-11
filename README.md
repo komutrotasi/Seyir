@@ -137,6 +137,6 @@ Bu proje [MIT Lisansı](LICENSE) altında korunmaktadır.
 
 ## Doğrulama
 
-`node tools/surum-guncelle.js` ile varlık sürümlerini güncelledikten sonra `python3 tools/test-runner.py` çalıştırın. Tarayıcı testleri için önce `python3 -m pip install -r requirements-dev.txt` komutuyla Python Playwright bağımlılığını kurun; ayrıca Chrome/Chromium gerekir. Testler geçici tarayıcı profilleri ve loopback test sunucusu kullanır. Güncel bulgular, önceki analizlerin teyidi ve doğrulama sonuçları [10 Aralık 2026 proje analizinde](ANALIZ-2026-12-10.md) bulunur.
+`node tools/surum-guncelle.js` ile varlık sürümlerini güncelledikten sonra `python3 tools/test-runner.py` çalıştırın. Tarayıcı testleri için önce `python3 -m pip install -r requirements-dev.txt` komutuyla Python Playwright bağımlılığını kurun; ayrıca Chrome/Chromium gerekir. Testler geçici tarayıcı profilleri ve loopback test sunucusu kullanır. Güncel bulgular, önceki analizlerin teyidi ve doğrulama sonuçları [11 Aralık 2026 proje analizinde](ANALIZ-2026-12-11.md) bulunur.
 
 API sözleşmeleri: [AlAdhan](https://aladhan.com/prayer-times-api), [Open-Meteo](https://open-meteo.com/en/docs). Projenin mevcut MIT beyanına karşılık gelen metin `LICENSE` dosyasına eklenmiştir; üçüncü taraf font/ikon/kütüphaneler kendi lisanslarına tabidir ([MIT metin kaynağı](https://opensource.org/license/mit)).
