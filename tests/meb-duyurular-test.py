@@ -1,4 +1,5 @@
 """MEB duyuruları pano açıkken yenilenir ve manuel kayıtlar korunur."""
+from datetime import datetime, timedelta, timezone
 import os
 import shutil
 from urllib.parse import parse_qs
@@ -61,7 +62,15 @@ with sync_playwright() as p:
     pano = context.new_page()
     hatalar = []
     pano.on('pageerror', lambda error: hatalar.append(str(error)))
-    pano.clock.install()
+    pano_saati = datetime(2026, 12, 10, 9, tzinfo=timezone.utc)
+    pano.clock.set_fixed_time(pano_saati)
+    pano.add_init_script("""(() => {
+        const interval = window.setInterval.bind(window);
+        window.setInterval = (callback, gecikme, ...args) => {
+            if (gecikme === 600000) window.panoVerisiniYenile = () => callback(...args);
+            return interval(callback, gecikme, ...args);
+        };
+    })();""")
     pano.goto(BASE + '/index.html')
     duyurular = pano.locator('#pano-duyuru-grid')
     expect(duyurular.get_by_text(BASLIK, exact=True)).to_be_visible()
@@ -77,8 +86,10 @@ with sync_playwright() as p:
     assert istekler == [OKUL], istekler
     for sonraki_yanit, ilerleme in [('hata', 4200000), ('belirsiz', 660000)]:
         yanit_turu = sonraki_yanit
+        pano_saati += timedelta(milliseconds=ilerleme)
+        pano.clock.set_fixed_time(pano_saati)
         with pano.expect_request_finished(lambda istek: istek.url.endswith('/fetch-haberler.php')) as yenileme:
-            pano.clock.fast_forward(ilerleme)
+            pano.evaluate("() => { window.panoVerisiniYenile(); }")
         assert yenileme.value.response().status == (503 if sonraki_yanit == 'hata' else 200)
         expect(duyurular.get_by_text(BASLIK, exact=True)).to_be_visible()
 
